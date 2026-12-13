@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diário de pesagem</title>
+<meta name="theme-color" content="#141517">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pesagem">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#f6f6f7,#1d1e21);--ink:light-dark(#0d0d0e,#ececee);--mut:light-dark(#5d6066,#9a9ca3);--rule:light-dark(#c9cbcf,#33353a);--or:#ff4f00;--or2:light-dark(#c93e00,#ff7a3d);--good:light-dark(#1d6b46,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-bottom:0}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+h1{font-weight:500;font-size:clamp(22px,3vw,28px);line-height:1.05;margin:0}
+h2{font-weight:500;font-size:20px;margin:0 0 12px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+button,input,textarea,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--rule);background:var(--card);cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.pri{background:var(--or);border-color:var(--or);color:#fff;font-weight:600}
+button.ghost{background:transparent;border-color:transparent;color:var(--mut)}
+button.sm{min-height:36px;padding:0 10px;font-size:14px}
+input,textarea{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+.read{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px 32px;align-items:end;margin-top:24px}
+.big{font-size:clamp(64px,13vw,128px);font-weight:500;line-height:.9;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.big small{font-size:.3em;letter-spacing:0;color:var(--mut);margin-left:6px}
+.sub{color:var(--mut);margin-top:8px}
+.delta{font-weight:600}
+.up{color:var(--or2)}.dn{color:var(--good)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-top:1px solid var(--rule)}
+.stats div{padding:10px 0;border-bottom:1px solid var(--rule)}
+.stats div:nth-child(odd){padding-right:12px}
+.stats b{display:block;font-size:24px;font-weight:500;font-variant-numeric:tabular-nums}
+.stats div>span{font-size:14px;color:var(--mut)}
+.chartbox{margin-top:24px;background:var(--card);border-radius:16px;padding:16px 8px 8px}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;align-items:center;padding:0 8px 8px}
+#tip{font-size:15px;color:var(--mut);font-variant-numeric:tabular-nums}
+#tip b{color:var(--ink);font-weight:600}
+svg#ch{display:block;width:100%;height:clamp(240px,38vh,380px);touch-action:pan-y}
+svg text{font:13px Geist,system-ui,sans-serif;fill:var(--mut)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px}
+.panel{background:var(--card);border-radius:16px;padding:20px}
+.add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end}
+.add button{grid-column:1/-1}
+.note{font-size:14px;color:var(--mut);margin:10px 0 0}
+.list{max-height:520px;overflow:auto;margin:0 -8px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:left}
+th{font-size:14px;font-weight:500;color:var(--mut);position:sticky;top:0;background:var(--card)}
+td.n{text-align:right}th.n{text-align:right}
+td.a{text-align:right;white-space:nowrap}
+.bar{height:8px;border-radius:4px;background:var(--rule);position:relative;min-width:60px}
+.bar i{position:absolute;top:0;bottom:0;left:0;background:var(--ink);border-radius:4px}
+details{margin-top:24px}
+summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:center}
+textarea{min-height:180px;font-variant-numeric:tabular-nums;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.warn{color:var(--or2)}
+#banner{display:none;background:var(--ink);color:var(--bg);padding:10px max(4vw,16px);font-size:15px}
+dialog{border:0;border-radius:16px;background:var(--card);color:var(--ink);padding:20px;width:min(420px,calc(100% - 32px))}
+dialog::backdrop{background:#0008}
+.empty{padding:40px 0;text-align:center;color:var(--mut)}
+#setup{display:none;max-width:520px;margin:0 auto}
+body.setup #setup{display:block}body.setup .app{display:none}
+#setup label{margin-top:14px}
+#sync{font-size:14px;color:var(--mut);white-space:nowrap}
+.cfg{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid var(--rule)}
+@media(max-width:760px){.read,.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){button{transition:background .15s}}
+</style>
+</head>
+<body>
+<div id="banner"></div>
+<section id="setup" class="band">
+  <h1>Diário de pesagem</h1>
+  <p class="sub">Conecte este aparelho ao repositório privado onde ficam as pesagens. Isso é feito uma vez só por celular.</p>
+  <form id="fSetup">
+    <label for="sOwner">Usuário do GitHub</label><input id="sOwner" autocapitalize="off" autocomplete="off" required>
+    <label for="sRepo">Repositório privado dos dados</label><input id="sRepo" value="peso-dados" autocapitalize="off" autocomplete="off" required>
+    <label for="sTok">Token de acesso (fine-grained)</label><input id="sTok" type="password" placeholder="github_pat_..." autocapitalize="off" autocomplete="off" required>
+    <p class="note">O token fica salvo só neste aparelho. Crie um token com acesso <b>apenas</b> ao repositório de dados e permissão <b>Contents: Read and write</b> (veja o README).</p>
+    <div class="row"><button class="pri" type="submit">Conectar</button><button type="button" id="bDemo" class="ghost">Só testar (modo demonstração)</button></div>
+    <p class="note warn" id="setupMsg"></p>
+  </form>
+</section>
+<div class="app">
+<header class="band"><div class="wrap">
+  <div class="top">
+    <h1>Diário de pesagem <span id="sync"></span></h1>
+    <div class="tabs" id="tabs"></div>
+  </div>
+  <div class="read">
+    <div>
+      <div class="big" id="cur">–<small>kg</small></div>
+      <div class="sub" id="curSub">Carregando…</div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+  <div class="chartbox">
+    <div class="ctl">
+      <div class="tabs" id="range"></div>
+      <div id="tip">Toque no gráfico para ver cada pesagem</div>
+    </div>
+    <svg id="ch" role="img" aria-label="Gráfico da evolução do peso"></svg>
+  </div>
+</div></header>
+
+<main class="band"><div class="wrap grid2">
+  <section class="panel">
+    <h2>Nova pesagem</h2>
+    <form id="fAdd" class="add">
+      <div><label for="iDate">Data</label><input type="date" id="iDate" required></div>
+      <div><label for="iKg">Peso (kg)</label><input id="iKg" inputmode="decimal" placeholder="65,40" required autocomplete="off"></div>
+      <button class="pri" type="submit">Salvar pesagem</button>
+    </form>
+    <p class="note" id="addMsg"></p>
+    <h2 style="margin-top:24px">Meta</h2>
+    <form id="fGoal" class="add">
+      <div><label for="iGoal">Peso desejado (kg)</label><input id="iGoal" inputmode="decimal" placeholder="64,00" autocomplete="off"></div>
+      <button type="submit" style="grid-column:auto">Salvar meta</button>
+    </form>
+    <div class="row">
+      <button class="sm" id="bRen" type="button">Renomear perfil</button>
+      <button class="sm" id="bNew" type="button">Novo perfil</button>
+      <button class="sm ghost" id="bCopy" type="button">Copiar como texto</button>
+    </div>
+
+    <details id="imp">
+      <summary>Importar do bloco de notas</summary>
+      <p class="note" style="margin-top:0">Cole as linhas como você anota (ex.: 09/01/2026 - peso 67,90). As datas que já existem são atualizadas.</p>
+      <label for="iPaste">Texto colado</label>
+      <textarea id="iPaste" placeholder="09/01/2026 - peso 67,90&#10;16/01/2026 - peso 67,00"></textarea>
+      <div id="prev"></div>
+      <div class="row"><button id="bImp" class="pri" type="button" disabled>Importar</button></div>
+    </details>
+  </section>
+
+  <section class="panel">
+    <h2>Histórico</h2>
+    <div class="list" id="list"></div>
+    <div class="cfg">
+      <button class="sm" id="bSync" type="button">Sincronizar</button>
+      <button class="sm" id="bBak" type="button">Baixar backup</button>
+      <button class="sm" id="bTok" type="button">Trocar token</button>
+      <button class="sm ghost" id="bOut" type="button">Desconectar</button>
+    </div>
+  </section>
+</div></main>
+</div>
+
+<dialog id="dlg"><form method="dialog" id="fDlg">
+  <h2 id="dT"></h2>
+  <div id="dBody"></div>
+  <div class="row" style="justify-content:flex-end">
+    <button value="no" type="submit" class="ghost">Cancelar</button>
+    <button value="ok" type="submit" class="pri" id="dOk">OK</button>
+  </div>
+</form></dialog>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const toDate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const br=s=>{const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
+const brShort=s=>{const[y,m,d]=s.split('-');return d+'/'+m+'/'+y.slice(2)};
+const kg=n=>n==null||isNaN(n)?'–':n.toFixed(2).replace('.',',');
+const sg=n=>(n>0?'+':n<0?'−':'±')+kg(Math.abs(n));
+const num=s=>{s=String(s||'').trim().replace(/\s+/,',').replace(',','.');const v=parseFloat(s);return isFinite(v)&&v>20&&v<300?Math.round(v*100)/100:null};
+const DAY=864e5;
+
+let profiles=[], weighs=[], cur=localGet('pid'), range=localGet('range')||'1a', loaded=false;
+function localGet(k){try{return localStorage.getItem('peso_'+k)}catch(e){return null}}
+function localSet(k,v){try{localStorage.setItem('peso_'+k,v)}catch(e){}}
+
+const RANGES=[['3m','3 meses',91],['6m','6 meses',183],['1a','1 ano',366],['tudo','Tudo',1e6]];
+
+function mine(){return weighs.filter(w=>w.p===cur).sort((a,b)=>a.d<b.d?-1:1)}
+function prof(){return profiles.find(p=>p.id===cur)}
+
+function render(){
+  if(!profiles.find(p=>p.id===cur)) cur=profiles[0]?.id||null;
+  $('#tabs').innerHTML=profiles.map(p=>`<button type="button" data-p="${esc(p.id)}" class="${p.id===cur?'on':''}">${esc(p.name)}</button>`).join('');
+  $('#range').innerHTML=RANGES.map(r=>`<button type="button" class="sm ${r[0]===range?'on':''}" data-r="${r[0]}">${r[1]}</button>`).join('');
+  const P=prof(); $('#iGoal').value=P&&P.goal?kg(P.goal):'';
+  const all=mine();
+  if(!all.length){
+    $('#cur').innerHTML='–<small>kg</small>';
+    $('#curSub').textContent=loaded?'Nenhuma pesagem ainda. Registre a primeira ao lado ou importe do bloco de notas.':'Carregando…';
+    $('#stats').innerHTML='';$('#list').innerHTML=`<div class="empty">${loaded?'O histórico aparece aqui.':'Carregando…'}</div>`;
+    draw();return;
+  }
+  const last=all[all.length-1], prev=all[all.length-2];
+  $('#cur').innerHTML=esc(kg(last.kg))+'<small>kg</small>';
+  const ago=Math.round((toDate(todayStr())-toDate(last.d))/DAY);
+  let sub=`Em ${br(last.d)}`+(ago===0?' (hoje)':ago===1?' (ontem)':` (há ${ago} dias)`);
+  if(prev){const d=last.kg-prev.kg;sub+=` · <span class="delta ${d>0?'up':d<0?'dn':''}">${sg(d)} kg</span> desde a anterior`}
+  $('#curSub').innerHTML=sub;
+  const days=RANGES.find(r=>r[0]===range)[2];
+  const from=toDate(last.d).getTime()-days*DAY;
+  const win=all.filter(w=>toDate(w.d).getTime()>=from);
+  const vals=win.map(w=>w.kg), mn=Math.min(...vals), mx=Math.max(...vals);
+  const avg4=all.slice(-4).reduce((s,w)=>s+w.kg,0)/Math.min(4,all.length);
+  const ch=last.kg-win[0].kg;
+  const goal=P&&P.goal;
+  const items=[
+    [`<span class="${ch>0?'up':ch<0?'dn':''}">${sg(ch)}</span>`,`variação no período (desde ${brShort(win[0].d)})`],
+    [esc(kg(avg4)),'média das últimas 4'],
+    [esc(kg(mn))+' / '+esc(kg(mx)),'menor / maior no período'],
+    goal?[`${sg(last.kg-goal)}`,`até a meta de ${esc(kg(goal))} kg`]:[String(all.length),'pesagens registradas']
+  ];
+  $('#stats').innerHTML=items.map(i=>`<div><b>${i[0]}</b><span>${i[1]}</span></div>`).join('');
+  // list
+  const lmn=Math.min(...all.map(w=>w.kg)), lmx=Math.max(...all.map(w=>w.kg)), sp=Math.max(lmx-lmn,.5);
+  const rows=all.slice().reverse().map((w,i,arr)=>{
+    const nx=arr[i+1]; const d=nx?w.kg-nx.kg:null;
+    return `<tr><td>${br(w.d)}</td><td class="n"><b>${kg(w.kg)}</b></td><td class="n ${d>0?'up':d<0?'dn':''}">${d==null?'':sg(d)}</td><td><div class="bar"><i style="width:${(8+92*(w.kg-lmn)/sp).toFixed(1)}%"></i></div></td><td class="a"><button type="button" class="sm ghost" data-e="${esc(w.id)}" aria-label="Editar ${br(w.d)}">Editar</button></td></tr>`}).join('');
+  $('#list').innerHTML=`<table><thead><tr><th>Data</th><th class="n">Peso</th><th class="n">Dif.</th><th></th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+  draw();
+}
+
+// ---- chart
+let pts=[];
+function draw(){
+  const svg=$('#ch'), W=svg.clientWidth, H=svg.clientHeight; if(!W) return;
+  const all=mine(); const P=prof();
+  if(!all.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Sem dados</text>`;pts=[];return}
+  const days=RANGES.find(r=>r[0]===range)[2];
+  const t1=toDate(all[all.length-1].d).getTime(), t0=Math.max(toDate(all[0].d).getTime(),t1-days*DAY);
+  const win=all.filter(w=>toDate(w.d).getTime()>=t0);
+  const goal=P&&P.goal;
+  let lo=Math.min(...win.map(w=>w.kg)), hi=Math.max(...win.map(w=>w.kg));
+  if(goal&&goal>lo-2&&goal<hi+2){lo=Math.min(lo,goal);hi=Math.max(hi,goal)}
+  const padv=Math.max((hi-lo)*.15,.3); lo-=padv; hi+=padv;
+  const L=44,R=16,T=12,B=28;
+  const x=t=>L+(W-L-R)*(t1===t0?.5:(t-t0)/(t1-t0));
+  const y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
+  let g='';
+  // y ticks
+  const stepC=[.1,.2,.25,.5,1,2,5,10]; const step=stepC.find(s=>(hi-lo)/s<=5)||10;
+  for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step){g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${kg(v).replace(/,?0+$/,'').replace(/,$/,'')}</text>`}
+  // x ticks: months
+  const span=(t1-t0)/DAY, every=span>500?6:span>200?3:span>100?2:1;
+  const M=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  let d=new Date(t0); d=new Date(d.getFullYear(),d.getMonth()+1,1);
+  let lastX=-99;
+  while(d.getTime()<=t1){if(d.getMonth()%every===0){const xx=x(d.getTime());if(xx-lastX>40&&xx<W-R-10){g+=`<line x1="${xx}" x2="${xx}" y1="${T}" y2="${H-B}" stroke="var(--rule)" stroke-dasharray="2 4"/><text x="${xx}" y="${H-8}" text-anchor="middle">${M[d.getMonth()]}${d.getMonth()===0?' '+String(d.getFullYear()).slice(2):''}</text>`;lastX=xx}}d=new Date(d.getFullYear(),d.getMonth()+1,1)}
+  if(goal&&goal>=lo&&goal<=hi) g+=`<line x1="${L}" x2="${W-R}" y1="${y(goal)}" y2="${y(goal)}" stroke="var(--good)" stroke-width="1.5" stroke-dasharray="6 5"/><text x="${W-R}" y="${y(goal)-6}" text-anchor="end" style="fill:var(--good)">meta ${kg(goal)}</text>`;
+  pts=win.map(w=>({w,X:x(toDate(w.d).getTime()),Y:y(w.kg)}));
+  g+=`<polyline fill="none" stroke="var(--mut)" stroke-width="1" points="${pts.map(p=>p.X.toFixed(1)+','+p.Y.toFixed(1)).join(' ')}"/>`;
+  // moving average of 4 entries (across full history)
+  const idx=all.indexOf(win[0]);
+  const ma=win.map((w,i)=>{const j=idx+i, s=all.slice(Math.max(0,j-3),j+1);return s.reduce((a,b)=>a+b.kg,0)/s.length});
+  g+=`<polyline fill="none" stroke="var(--or)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="${pts.map((p,i)=>p.X.toFixed(1)+','+y(ma[i]).toFixed(1)).join(' ')}"/>`;
+  g+=pts.map(p=>`<circle cx="${p.X}" cy="${p.Y}" r="3.5" fill="var(--ink)"/>`).join('');
+  const l=pts[pts.length-1]; g+=`<circle cx="${l.X}" cy="${l.Y}" r="6" fill="var(--or)" stroke="var(--card)" stroke-width="2"/>`;
+  g+=`<text x="${L}" y="${T+2}" dy="10" style="fill:var(--or2)">— tendência (média de 4)</text>`;
+  g+=`<g id="hov"></g>`;
+  svg.innerHTML=g;
+}
+const ro=new ResizeObserver(draw); ro.observe($('#ch'));
+function hover(e){
+  if(!pts.length) return; const r=$('#ch').getBoundingClientRect(), mx=e.clientX-r.left;
+  let b=pts[0]; for(const p of pts) if(Math.abs(p.X-mx)<Math.abs(b.X-mx)) b=p;
+  $('#hov').innerHTML=`<line x1="${b.X}" x2="${b.X}" y1="0" y2="${r.height}" stroke="var(--or)" stroke-width="1"/><circle cx="${b.X}" cy="${b.Y}" r="7" fill="none" stroke="var(--or)" stroke-width="2"/>`;
+  const i=pts.indexOf(b), pv=pts[i-1]; const dd=pv?b.w.kg-pv.w.kg:null;
+  $('#tip').innerHTML=`${br(b.w.d)} · <b>${kg(b.w.kg)} kg</b>`+(dd==null?'':` · <span class="${dd>0?'up':dd<0?'dn':''}">${sg(dd)}</span>`);
+}
+$('#ch').addEventListener('pointermove',hover);
+$('#ch').addEventListener('pointerdown',hover);
+
+// ---- dialog helper
+function ask(title,body,okText='OK'){
+  return new Promise(res=>{const dl=$('#dlg');$('#dT').textContent=title;$('#dBody').innerHTML=body;$('#dOk').textContent=okText;
+    dl.onclose=()=>res(dl.returnValue==='ok');dl.returnValue='';dl.showModal();const f=dl.querySelector('input');if(f)f.focus()});
+}
+function flash(t){$('#addMsg').textContent=t;clearTimeout(flash.t);flash.t=setTimeout(()=>$('#addMsg').textContent='',4000)}
+
+// ---- dados: data.json no repositório privado; cada alteração vira um commit
+const J=(k,d)=>{try{const v=localStorage.getItem('peso_'+k);return v?JSON.parse(v):d}catch(e){return d}};
+let cfg=J('cfg',null), base=J('base',null), sha=localGet('sha'), pending=J('pend',[]);
+const emptyData=()=>({version:1,profiles:[{id:'eu',name:'Eu'}],weighs:[]});
+function persist(){localSet('base',JSON.stringify(base));localSet('pend',JSON.stringify(pending));localSet('sha',sha||'')}
+function applyOp(d,op){
+  d={...d,profiles:[...(d.profiles||[])],weighs:[...(d.weighs||[])]};
+  if(op.t==='w'){d.weighs=d.weighs.filter(w=>!(w.p===op.p&&w.d===op.d));d.weighs.push({p:op.p,d:op.d,kg:op.kg,at:op.at})}
+  else if(op.t==='del'){d.weighs=d.weighs.filter(w=>!(w.p===op.p&&w.d===op.d))}
+  else if(op.t==='prof'){const o={id:op.id,name:op.name,...(op.goal?{goal:op.goal}:{})};const i=d.profiles.findIndex(x=>x.id===op.id);if(i>=0)d.profiles[i]=o;else d.profiles.push(o)}
+  d.weighs.sort((a,b)=>a.p===b.p?(a.d<b.d?-1:1):(a.p<b.p?-1:1));
+  return d;
+}
+function recompute(){let d=base||emptyData();for(const op of pending)d=applyOp(d,op);profiles=d.profiles;weighs=d.weighs.map(w=>({id:w.p+'_'+w.d,...w}))}
+const opLabel=o=>{const n=profiles.find(p=>p.id===o.p)?.name||o.p;return o.t==='w'?`${n} ${br(o.d)}: ${kg(o.kg)} kg`:o.t==='del'?`Apaga ${n} ${br(o.d)}`:`Perfil ${o.name}`};
+function b64e(str){const b=new TextEncoder().encode(str);let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode(...b.subarray(i,i+0x8000));return btoa(s)}
+function b64d(x){const bin=atob(x.replace(/\n/g,''));return new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)))}
+function gh(method,body,accept,c=cfg){
+  return fetch(`https://api.github.com/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}/contents/data.json`,{method,cache:'no-store',body:body&&JSON.stringify(body),
+    headers:{Authorization:`Bearer ${c.token}`,Accept:accept||'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});
+}
+async function loadRemote(c=cfg){
+  const r=await gh('GET',null,null,c);
+  if(r.status===404) return {data:null,sha:null};
+  if(!r.ok) throw Object.assign(new Error('GitHub '+r.status),{status:r.status});
+  const j=await r.json(); let t=j.content?b64d(j.content):'';
+  if(!t&&j.size>0) t=await (await gh('GET',null,'application/vnd.github.raw+json',c)).text();
+  return {data:t?JSON.parse(t):null,sha:j.sha};
+}
+const setSync=t=>{$('#sync').textContent=t};
+let syncing=false, again=false, syncT=null;
+async function sync(manual){
+  if(!cfg) return;
+  if(cfg.demo){base={...applyOpAll()};pending=[];persist();setSync('· demonstração');return}
+  if(syncing){again=true;return}
+  syncing=true; setSync('· sincronizando…');
+  try{
+    for(let t=0;t<4;t++){
+      const rem=await loadRemote(), batch=pending.slice();
+      if(!batch.length){if(rem.data){base=rem.data;sha=rem.sha}break}
+      let d=rem.data||emptyData(); for(const op of batch) d=applyOp(d,op);
+      const msg=batch.map(opLabel).slice(0,5).join(' | ')+(batch.length>5?` (+${batch.length-5})`:'');
+      const r=await gh('PUT',{message:msg,content:b64e(JSON.stringify(d,null,1)),...(rem.sha?{sha:rem.sha}:{})});
+      if(r.status===409||r.status===422){await new Promise(ok=>setTimeout(ok,600*(t+1)));continue}
+      if(!r.ok) throw Object.assign(new Error('GitHub '+r.status),{status:r.status});
+      base=d; sha=(await r.json()).content.sha; pending=pending.slice(batch.length); break;
+    }
+    persist(); recompute(); loaded=true; banner(''); render(); parse();
+    setSync(pending.length?`· ${pending.length} pendente(s)`:'· salvo');
+    if(manual) flash('Sincronizado com o GitHub.');
+  }catch(e){
+    console.error(e); const auth=e.status===401||e.status===403||e.status===404;
+    setSync(auth?'· erro no token':pending.length?`· offline, ${pending.length} pendente(s)`:'· offline');
+    if(auth) banner('O GitHub recusou o acesso: o token pode ter expirado. Use “Trocar token” no fim da página.');
+    if(manual&&!auth) flash('Sem conexão com o GitHub. As pesagens ficam guardadas aqui e sobem depois.');
+  }finally{syncing=false;if(again){again=false;sync()}}
+}
+function applyOpAll(){let d=base||emptyData();for(const op of pending)d=applyOp(d,op);return d}
+function dispatch(op){pending.push({...op,at:Date.now()});persist();recompute();clearTimeout(syncT);syncT=setTimeout(()=>sync(),400)}
+async function saveW(p,d,k){dispatch({t:'w',p,d,kg:k})}
+async function delW(id){const w=weighs.find(x=>x.id===id);if(w)dispatch({t:'del',p:w.p,d:w.d})}
+async function saveP(p){dispatch({t:'prof',id:p.id,name:p.name,goal:p.goal||null})}
+const fail=e=>{console.error(e);flash('Não foi possível salvar. Tente de novo.')};
+
+// ---- events
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;cur=b.dataset.p;localSet('pid',cur);$('#tip').textContent='Toque no gráfico para ver cada pesagem';render();parse()});
+$('#range').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;range=b.dataset.r;localSet('range',range);render()});
+$('#iDate').value=todayStr();
+$('#fAdd').addEventListener('submit',async e=>{e.preventDefault();if(!cur){flash('Crie um perfil primeiro (botão Novo perfil).');return}
+  const v=num($('#iKg').value), d=$('#iDate').value; if(!v){flash('Digite um peso válido, como 65,40.');return}
+  const exists=weighs.some(w=>w.id===cur+'_'+d);
+  try{await saveW(cur,d,v);flash((exists?'Atualizado: ':'Salvo: ')+br(d)+' · '+kg(v)+' kg');$('#iKg').value='';render()}catch(er){fail(er)}});
+$('#fGoal').addEventListener('submit',async e=>{e.preventDefault();const P=prof();if(!P)return;
+  const raw=$('#iGoal').value.trim(), v=raw?num(raw):null; if(raw&&!v){flash('Meta inválida.');return}
+  try{await saveP({...P,goal:v});render();flash(v?'Meta salva.':'Meta removida.')}catch(er){fail(er)}});
+$('#list').addEventListener('click',async e=>{const b=e.target.closest('[data-e]');if(!b)return;const w=weighs.find(x=>x.id===b.dataset.e);if(!w)return;
+  const ok=await ask('Editar '+br(w.d),`<label for="eKg">Peso (kg)</label><input id="eKg" inputmode="decimal" value="${esc(kg(w.kg))}"><label style="margin-top:12px"><input type="checkbox" id="eDel" style="width:auto;min-height:0;margin-right:8px">Apagar esta pesagem</label>`,'Salvar');
+  if(!ok)return; try{ if($('#eDel').checked) await delW(w.id); else{const v=num($('#eKg').value);if(!v){flash('Peso inválido.');return}await saveW(w.p,w.d,v)} render()}catch(er){fail(er)}});
+$('#bRen').addEventListener('click',async()=>{const P=prof();if(!P)return;
+  const ok=await ask('Renomear perfil',`<label for="nName">Nome</label><input id="nName" maxlength="30" value="${esc(P.name)}">`,'Salvar');
+  const n=$('#nName').value.trim(); if(ok&&n) try{await saveP({...P,name:n});render()}catch(er){fail(er)}});
+$('#bNew').addEventListener('click',async()=>{
+  const ok=await ask('Novo perfil',`<label for="nName">Nome</label><input id="nName" maxlength="30">`,'Criar');
+  const n=$('#nName').value.trim(); if(!ok||!n)return;
+  const id='p'+Date.now().toString(36); try{await saveP({id,name:n,order:profiles.length});cur=id;localSet('pid',id);render()}catch(er){fail(er)}});
+$('#bCopy').addEventListener('click',async()=>{const t=mine().map(w=>br(w.d)+' - peso '+kg(w.kg)).join('\n');
+  try{await navigator.clipboard.writeText(t);flash('Histórico copiado.')}catch(e){await ask('Copie o texto',`<textarea readonly style="min-height:240px">${esc(t)}</textarea>`)}});
+
+// ---- import parser
+let parsed=[];
+function parse(){
+  const lines=$('#iPaste').value.split(/\r?\n/); parsed=[]; const bad=[]; const thisY=new Date().getFullYear();
+  let lastY=null;
+  for(const raw of lines){const s=raw.trim(); if(!s) continue;
+    const m=s.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})\D+?(\d{2,3})(?:(\s*[,.]\s*|\s+)(\d{1,2}))?\s*(?:kg)?\s*$/i);
+    if(!m){bad.push(s);continue}
+    let[,dd,mm,yy,a,sep,b]=m; let y=+yy; if(y<100)y+=2000; let note='';
+    if(y>thisY+1||y<2000){const fy=lastY||thisY;note=`ano ${yy} corrigido para ${fy}`;y=fy}
+    lastY=y;
+    const d=y+'-'+pad(+mm)+'-'+pad(+dd); const k=num(a+(b?','+(b.length===1?b+'0':b):''));
+    if(+mm<1||+mm>12||+dd<1||+dd>31||!k){bad.push(s);continue}
+    if(b&&!/[,.]/.test(sep)) note=(note?note+'; ':'')+'espaço lido como vírgula';
+    parsed.push({d,kg:k,note,src:s});
+  }
+  parsed.sort((x,z)=>x.d<z.d?-1:1);
+  for(let i=1;i<parsed.length-1;i++){const p=parsed[i];if(Math.abs(p.kg-parsed[i-1].kg)>1&&Math.abs(p.kg-parsed[i+1].kg)>1)p.note=(p.note?p.note+'; ':'')+'muito diferente das vizinhas, confira'}
+  const ex=new Set(mine().map(w=>w.d));
+  const n=parsed.filter(p=>!ex.has(p.d)).length;
+  const flagged=parsed.filter(p=>p.note);
+  let h='';
+  if(parsed.length) h+=`<p class="note">${parsed.length} pesagens lidas · ${n} novas · ${parsed.length-n} já existentes${prof()?' em '+esc(prof().name):''}.</p>`;
+  if(flagged.length) h+=`<p class="note warn">Confira: ${flagged.map(p=>esc(br(p.d))+' ('+esc(kg(p.kg))+' kg): '+esc(p.note)).join(' · ')}</p>`;
+  if(bad.length) h+=`<p class="note warn">Não entendi ${bad.length} linha(s): ${bad.slice(0,3).map(esc).join(' · ')}</p>`;
+  $('#prev').innerHTML=h; $('#bImp').disabled=!parsed.length||!cur;
+}
+$('#iPaste').addEventListener('input',parse);
+$('#bImp').addEventListener('click',async()=>{if(!cur||!parsed.length)return;$('#bImp').disabled=true;
+  try{for(const p of parsed) await saveW(cur,p.d,p.kg); flash(parsed.length+' pesagens importadas.');$('#iPaste').value='';parse();render()}catch(er){fail(er);$('#bImp').disabled=false}});
+
+// ---- conexão
+function banner(t){const b=$('#banner');b.textContent=t;b.style.display=t?'block':'none'}
+function demoData(){const d={version:1,profiles:[{id:'eu',name:'Eu',goal:70},{id:'ela',name:'Ela'}],weighs:[]};
+  const t=new Date();let v=72.4;for(let i=40;i>=0;i--){const x=new Date(t.getFullYear(),t.getMonth(),t.getDate()-i*7);v+=(Math.sin(i*1.7)*.4-.06);
+  d.weighs.push({p:'eu',d:x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate()),kg:Math.round(v*20)/20})}return d}
+function start(){document.body.classList.remove('setup');recompute();loaded=!!base;render();parse();sync()}
+$('#fSetup').addEventListener('submit',async e=>{e.preventDefault();
+  const c={owner:$('#sOwner').value.trim(),repo:$('#sRepo').value.trim(),token:$('#sTok').value.trim()};
+  $('#setupMsg').textContent='Conectando…';
+  try{const r=await loadRemote(c);cfg=c;base=r.data;sha=r.sha;localSet('cfg',JSON.stringify(cfg));persist();$('#setupMsg').textContent='';start()}
+  catch(er){$('#setupMsg').textContent='Não consegui acessar: confira o usuário, o repositório e o token.'}});
+$('#bDemo').addEventListener('click',()=>{cfg={demo:true};base=demoData();pending=[];localSet('cfg',JSON.stringify(cfg));persist();start();banner('Modo demonstração: dados de exemplo, salvos só neste aparelho.')});
+$('#bSync').addEventListener('click',()=>sync(true));
+$('#bTok').addEventListener('click',async()=>{if(cfg?.demo){flash('No modo demonstração não há token.');return}
+  const ok=await ask('Trocar token',`<label for="nTok">Novo token (fine-grained)</label><input id="nTok" type="password" placeholder="github_pat_..." autocapitalize="off"><p class="note">As pesagens pendentes neste aparelho são mantidas e enviadas com o novo token.</p>`,'Salvar');
+  const t=$('#nTok').value.trim(); if(ok&&t){cfg={...cfg,token:t};localSet('cfg',JSON.stringify(cfg));banner('');sync(true)}});
+$('#bOut').addEventListener('click',async()=>{
+  const ok=await ask('Desconectar',`<p>${pending.length?`<b>${pending.length} alteração(ões) ainda não subiram para o GitHub e serão perdidas.</b> `:''}Este aparelho esquece o token. Os dados no GitHub continuam lá.</p>`,'Desconectar');
+  if(ok){try{for(const k of Object.keys(localStorage))if(k.startsWith('peso_'))localStorage.removeItem(k)}catch(e){}location.reload()}});
+$('#bBak').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(applyOpAll(),null,1)],{type:'application/json'}));a.download='pesagens-'+todayStr()+'.json';a.click()});
+window.addEventListener('online',()=>sync());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cfg)sync()});
+if(cfg) start(); else document.body.classList.add('setup');
+if('serviceWorker' in navigator&&location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
