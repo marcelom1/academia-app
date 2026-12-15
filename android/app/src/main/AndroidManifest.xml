@@ -37,7 +37,7 @@
             </intent-filter>
         </activity>
         <!-- a mesma explicação no Android 14 ou mais novo -->
-        <activity-alias android:name="ViewPermissionUsageActivity" android:exported="true"
+        <activity-alias android:name=".ViewPermissionUsageActivity" android:exported="true"
             android:targetActivity=".PrivacyActivity"
             android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
             <intent-filter>

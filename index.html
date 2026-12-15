@@ -201,7 +201,7 @@ body.setup #setup{display:block}body.setup .app{display:none}
     <div class="panel">
       <p style="margin:0" id="hcTxt">Traz a gordura corporal medida pelo relógio e manda as suas pesagens para o Samsung Health.</p>
       <p class="note" id="hcMsg"></p>
-      <div class="row"><button type="button" class="pri" id="hcBtn">Conectar</button><button type="button" id="hcSyncBtn" hidden>Sincronizar agora</button></div>
+      <div class="row"><button type="button" class="pri" id="hcBtn">Conectar</button><button type="button" id="hcSyncBtn" hidden>Sincronizar agora</button><button type="button" id="hcSetBtn" hidden>Abrir Conexão Saúde</button></div>
     </div>
   </div>
 
@@ -722,11 +722,15 @@ function hcShow(){
     $('#hcMsg').textContent=(last?'Última sincronização: '+new Date(last).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'. ':'')+(hcState.history===false&&hcState.fat?'O Android só libera as medições dos últimos 30 dias antes da conexão. ':'');}
   else $('#hcMsg').textContent='Depois de tocar em Conectar, marque as opções na tela do Android. No Samsung Health, ligue também: Configurações → Health Connect.';
 }
-window.onHealth=j=>{try{hcState=JSON.parse(j)}catch(e){return}
-  if(hcState.status==='error')$('#hcMsg').textContent='Erro: '+hcState.error;
-  hcShow(); if(hcState.status==='ok'&&(hcState.fat||hcState.write)){localSet('hc_on','1');hcSync(true)}};
+window.onHealth=j=>{let o;try{o=JSON.parse(j)}catch(e){return}
+  if(o.status==='opening'){$('#hcMsg').textContent='Aguardando a tela de permissões do Android…';return}
+  hcState=o; hcShow();
+  if(o.status==='error')$('#hcMsg').textContent='Erro: '+o.error;
+  if(typeof Android.hcSettings==='function'&&o.status!=='none'&&o.status!=='update')$('#hcSetBtn').hidden=!!(o.status==='ok'&&o.fat&&o.write);
+  if(o.asked&&!(o.fat||o.write)) $('#hcMsg').textContent='O Android não liberou nenhuma permissão. Toque em “Abrir Conexão Saúde”, entre em Academia e permita Gordura corporal, Taxa metabólica basal e Peso. Depois volte para cá.'; if(hcState.status==='ok'&&(hcState.fat||hcState.write)){localSet('hc_on','1');hcSync(!!o.asked)}};
 $('#hcBtn').addEventListener('click',()=>{$('#hcMsg').textContent='Abrindo…';Android.hcConnect()});
 $('#hcSyncBtn').addEventListener('click',()=>hcSync(true,true));
+$('#hcSetBtn').addEventListener('click',()=>Android.hcSettings());
 function hcSync(force,manual){
   if(!hasHC()||demo||!loaded||hcBusy||Android.hcStatus()!=='ok'||!localGet('hc_on')) return;
   if(!force&&Date.now()-hcLast<5*60e3) return;
@@ -847,7 +851,7 @@ $('#bUpd').addEventListener('click',()=>{if(!updInfo)return;
   $('#updMsg').textContent='Baixando… 0%';Android.installUpdate(updInfo.url,'')});
 window.onUpdateProgress=p=>{$('#updMsg').textContent=p<100?`Baixando… ${p}%`:'Baixado! Na tela do Android, toque em “Atualizar” (ou “Instalar”).'};
 window.onUpdateError=m=>{$('#updMsg').textContent='Não consegui baixar ('+m+'). Tente de novo com internet.'};
-window.onAndroidResume=()=>{checkUpdate();checkScreens();hcSync(false);if(!document.body.classList.contains('setup'))render()};
+window.onAndroidResume=()=>{checkUpdate();checkScreens();if(hasHC()&&!demo){try{Android.hcGranted()}catch(e){}}if(!document.body.classList.contains('setup'))render()};
 window.onAndroidBack=()=>{for(const d of document.querySelectorAll('dialog'))if(d.open){d.close('no');return true}
   if(view!=='inicio'&&!document.body.classList.contains('setup')){go('inicio');return true}return false};
 

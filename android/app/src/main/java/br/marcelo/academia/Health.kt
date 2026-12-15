@@ -90,13 +90,35 @@ class Health(private val act: Activity, private val js: (String) -> Unit) {
             }
             "none" -> reply("onHealth", JSONObject().put("status", "none"))
             else -> scope.launch {
-                try { act.startActivityForResult(contract.createIntent(act, allPerms()), REQ) }
+                try { act.startActivityForResult(contract.createIntent(act, allPerms()), REQ); reply("onHealth", JSONObject().put("status", "opening")) }
                 catch (e: Exception) { reply("onHealth", JSONObject().put("status", "error").put("error", e.message ?: e.toString())) }
             }
         }
     }
 
-    fun onResult() = granted()
+    fun onResult() {
+        if (status() != "ok") { reply("onHealth", JSONObject().put("status", status())); return }
+        scope.launch {
+            try { reply("onHealth", grantedJson().put("asked", true)) }
+            catch (e: Exception) { reply("onHealth", JSONObject().put("status", "error").put("error", e.message ?: e.toString())) }
+        }
+    }
+
+    /** Abre a Conexão Saúde (Health Connect) na página de permissões do Academia, para permitir manualmente. */
+    fun openSettings() {
+        val pkg = act.packageName
+        val tries = mutableListOf<Intent>()
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            tries += Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS").putExtra(Intent.EXTRA_PACKAGE_NAME, pkg)
+        }
+        tries += Intent("androidx.health.ACTION_MANAGE_HEALTH_PERMISSIONS").setPackage("com.google.android.apps.healthdata")
+            .putExtra(Intent.EXTRA_PACKAGE_NAME, pkg)
+        tries += Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
+        for (i in tries) {
+            try { act.startActivity(i); return } catch (e: Exception) { }
+        }
+        reply("onHealth", JSONObject().put("status", "error").put("error", "não consegui abrir a Conexão Saúde"))
+    }
 
     /**
      * Sincroniza: grava/atualiza as pesagens [{id,d,hora?,kg,v}], apaga as de ids removidos,

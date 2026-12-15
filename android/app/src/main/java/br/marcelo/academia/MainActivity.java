@@ -291,6 +291,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String hcStatus() { return health.status(); }
         @JavascriptInterface public void hcConnect() { runOnUiThread(() -> health.connect()); }
         @JavascriptInterface public void hcGranted() { runOnUiThread(() -> health.granted()); }
+        @JavascriptInterface public void hcSettings() { runOnUiThread(() -> health.openSettings()); }
         @JavascriptInterface public void hcSync(String write, String delete, double since) { runOnUiThread(() -> health.sync(write, delete, (long) since)); }
         @JavascriptInterface public void saveFile(String name, String text) { MainActivity.this.saveFile(name, text); }
         @JavascriptInterface public void googleSignIn(String webClientId) { MainActivity.this.googleSignIn(webClientId); }
