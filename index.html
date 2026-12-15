@@ -78,6 +78,15 @@ body.setup #setup{display:block}body.setup .app{display:none}
 #setup label{margin-top:14px}
 #sync{font-size:14px;color:var(--mut);white-space:nowrap}
 .cfg{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid var(--rule)}
+#duo{display:none}
+body.duo #duo{display:block}body.duo header .read,body.duo header .chartbox,body.duo main,body.duo #resumo{display:none}
+.duog{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;margin-top:16px}
+.dbig{font-size:clamp(48px,9vw,72px);font-weight:500;line-height:.95;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.dbig small{font-size:.35em;color:var(--mut);margin-left:4px;letter-spacing:0}
+svg.dch{display:block;width:100%;height:220px;margin-top:12px}
+.sumh{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px 24px;margin-bottom:16px}
+.sumh b{display:block;font-size:32px;font-weight:500;line-height:1.1;font-variant-numeric:tabular-nums}
+.sumh span{font-size:14px;color:var(--mut)}
 @media(max-width:760px){.read,.grid2{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:no-preference){button{transition:background .15s}}
 </style>
@@ -111,6 +120,10 @@ body.setup #setup{display:block}body.setup .app{display:none}
     <svg id="ch" role="img" aria-label="Gráfico da evolução do peso"></svg>
   </div>
 </div></header>
+<section id="duo" class="band" style="padding-top:16px"><div class="wrap">
+  <div class="tabs" id="duoRange"></div>
+  <div class="duog" id="duoCards"></div>
+</div></section>
 
 <main class="band"><div class="wrap grid2">
   <section class="panel">
@@ -161,6 +174,10 @@ body.setup #setup{display:block}body.setup .app{display:none}
     </div>
   </section>
 </div></main>
+<section id="resumo" class="band" style="padding-top:0"><div class="wrap panel">
+  <h2>Resumo</h2>
+  <div id="sum"></div>
+</div></section>
 </div>
 
 <dialog id="dlg"><form method="dialog" id="fDlg">
@@ -198,8 +215,12 @@ const cmFmt=n=>n==null?'':String(n).replace('.',',');
 function prof(){return profiles.find(p=>p.id===cur)}
 
 function render(){
-  if(!profiles.find(p=>p.id===cur)) cur=profiles[0]?.id||null;
-  $('#tabs').innerHTML=profiles.map(p=>`<button type="button" data-p="${esc(p.id)}" class="${p.id===cur?'on':''}">${esc(p.name)}</button>`).join('');
+  if(cur!=='__duo'&&!profiles.find(p=>p.id===cur)) cur=profiles[0]?.id||null;
+  if(cur==='__duo'&&profiles.length<2) cur=profiles[0]?.id||null;
+  $('#tabs').innerHTML=profiles.map(p=>`<button type="button" data-p="${esc(p.id)}" class="${p.id===cur?'on':''}">${esc(p.name)}</button>`).join('')
+    +(profiles.length>1?`<button type="button" data-p="__duo" class="${cur==='__duo'?'on':''}">Nós dois</button>`:'');
+  document.body.classList.toggle('duo',cur==='__duo');
+  if(cur==='__duo'){renderDuo();return}
   $('#range').innerHTML=RANGES.map(r=>`<button type="button" class="sm ${r[0]===range?'on':''}" data-r="${r[0]}">${r[1]}</button>`).join('');
   const P=prof(); $('#iGoal').value=P&&P.goal?kg(P.goal):'';
   const all=kgs(), recs=mine();
@@ -207,7 +228,7 @@ function render(){
     $('#cur').innerHTML='–<small>kg</small>';
     $('#curSub').textContent=loaded?'Nenhuma pesagem ainda. Registre a primeira ao lado ou importe do bloco de notas.':'Carregando…';
     $('#stats').innerHTML='';$('#list').innerHTML=`<div class="empty">${loaded?'O histórico aparece aqui.':'Carregando…'}</div>`;
-    draw();return;
+    draw();renderSummary();return;
   }
   const last=all[all.length-1], prev=all[all.length-2];
   $('#cur').innerHTML=esc(kg(last.kg))+'<small>kg</small>';
@@ -237,19 +258,21 @@ function render(){
     const t=[w.hora,w.obs].filter(Boolean).map(esc).join(' · ');
     return `<tr><td>${br(w.d)}${t?`<div class="note" style="margin:0">${t}</div>`:''}</td><td class="n"><b>${w.kg!=null?kg(w.kg):'–'}</b></td><td class="n ${d>0?'up':d<0?'dn':''}">${d==null?'':sg(d)}</td><td class="n">${w.cintura!=null?esc(cmFmt(w.cintura))+' cm':''}</td><td class="a"><button type="button" class="sm ghost" data-e="${esc(w.id)}" aria-label="Editar ${br(w.d)}">Editar</button></td></tr>`}).join('');
   $('#list').innerHTML=`<table><thead><tr><th>Data</th><th class="n">Peso</th><th class="n">Dif.</th><th class="n">Cintura</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+  renderSummary();
   draw();
 }
 
 // ---- chart
 let pts=[];
-function draw(){
-  const svg=$('#ch'), W=svg.clientWidth, H=svg.clientHeight; if(!W) return;
-  const all=kgs(); const P=prof();
-  if(!all.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Sem dados</text>`;pts=[];return}
+function draw(){if(cur==='__duo')return;pts=drawChart($('#ch'),kgs(),prof()?.goal)||[]}
+// desenha um gráfico de peso; fixed={t0,t1} usa o mesmo período para todos (tela "Nós dois")
+function drawChart(svg,all,goal,fixed){
+  const W=svg.clientWidth, H=svg.clientHeight; if(!W) return;
+  if(!all.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Sem pesagens</text>`;return []}
   const days=RANGES.find(r=>r[0]===range)[2];
-  const t1=toDate(all[all.length-1].d).getTime(), t0=Math.max(toDate(all[0].d).getTime(),t1-days*DAY);
-  const win=all.filter(w=>toDate(w.d).getTime()>=t0);
-  const goal=P&&P.goal;
+  const t1=fixed?fixed.t1:toDate(all[all.length-1].d).getTime(), t0=fixed?fixed.t0:Math.max(toDate(all[0].d).getTime(),t1-days*DAY);
+  const win=all.filter(w=>{const t=toDate(w.d).getTime();return t>=t0&&t<=t1});
+  if(!win.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Sem pesagens no período</text>`;return []}
   let lo=Math.min(...win.map(w=>w.kg)), hi=Math.max(...win.map(w=>w.kg));
   if(goal&&goal>lo-2&&goal<hi+2){lo=Math.min(lo,goal);hi=Math.max(hi,goal)}
   const padv=Math.max((hi-lo)*.15,.3); lo-=padv; hi+=padv;
@@ -267,7 +290,7 @@ function draw(){
   let lastX=-99;
   while(d.getTime()<=t1){if(d.getMonth()%every===0){const xx=x(d.getTime());if(xx-lastX>40&&xx<W-R-10){g+=`<line x1="${xx}" x2="${xx}" y1="${T}" y2="${H-B}" stroke="var(--rule)" stroke-dasharray="2 4"/><text x="${xx}" y="${H-8}" text-anchor="middle">${M[d.getMonth()]}${d.getMonth()===0?' '+String(d.getFullYear()).slice(2):''}</text>`;lastX=xx}}d=new Date(d.getFullYear(),d.getMonth()+1,1)}
   if(goal&&goal>=lo&&goal<=hi) g+=`<line x1="${L}" x2="${W-R}" y1="${y(goal)}" y2="${y(goal)}" stroke="var(--good)" stroke-width="1.5" stroke-dasharray="6 5"/><text x="${W-R}" y="${y(goal)-6}" text-anchor="end" style="fill:var(--good)">meta ${kg(goal)}</text>`;
-  pts=win.map(w=>({w,X:x(toDate(w.d).getTime()),Y:y(w.kg)}));
+  const pts=win.map(w=>({w,X:x(toDate(w.d).getTime()),Y:y(w.kg)}));
   g+=`<polyline fill="none" stroke="var(--mut)" stroke-width="1" points="${pts.map(p=>p.X.toFixed(1)+','+p.Y.toFixed(1)).join(' ')}"/>`;
   // moving average of 4 entries (across full history)
   const idx=all.indexOf(win[0]);
@@ -276,12 +299,76 @@ function draw(){
   g+=pts.map(p=>`<circle cx="${p.X}" cy="${p.Y}" r="3.5" fill="var(--ink)"/>`).join('');
   const l=pts[pts.length-1]; g+=`<circle cx="${l.X}" cy="${l.Y}" r="6" fill="var(--or)" stroke="var(--card)" stroke-width="2"/>`;
   g+=`<text x="${L}" y="${T+2}" dy="10" style="fill:var(--or2)">— tendência (média de 4)</text>`;
-  g+=`<g id="hov"></g>`;
+  g+=fixed?'':`<g id="hov"></g>`;
   svg.innerHTML=g;
+  return pts;
 }
 const ro=new ResizeObserver(draw); ro.observe($('#ch'));
+
+// ---- "Nós dois": os perfis lado a lado, cada um com o seu gráfico, no mesmo período
+const kgsOf=id=>weighs.filter(w=>w.p===id&&w.kg!=null).sort((a,b)=>a.d<b.d?-1:1);
+function duoSpan(){const ls=profiles.map(P=>kgsOf(P.id).at(-1)).filter(Boolean);if(!ls.length)return null;
+  const t1=Math.max(...ls.map(w=>toDate(w.d).getTime())), days=RANGES.find(r=>r[0]===range)[2];
+  const first=Math.min(...profiles.map(P=>kgsOf(P.id)[0]).filter(Boolean).map(w=>toDate(w.d).getTime()));
+  return {t0:Math.max(first,t1-days*DAY),t1}}
+function renderDuo(){
+  $('#duoRange').innerHTML=RANGES.map(r=>`<button type="button" class="sm ${r[0]===range?'on':''}" data-r="${r[0]}">${r[1]}</button>`).join('');
+  const span=duoSpan();
+  $('#duoCards').innerHTML=profiles.map(P=>{
+    const all=kgsOf(P.id); if(!all.length) return `<div class="panel"><h2>${esc(P.name)}</h2><p class="note">Sem pesagens ainda.</p></div>`;
+    const l=all.at(-1), pv=all.at(-2), d=pv?l.kg-pv.kg:null;
+    const win=span?all.filter(w=>toDate(w.d).getTime()>=span.t0):all, ch=win.length?l.kg-win[0].kg:0;
+    return `<div class="panel"><h2>${esc(P.name)}</h2><div class="dbig">${esc(kg(l.kg))}<small>kg</small></div>
+      <p class="sub">Em ${br(l.d)}${d==null?'':` · <span class="delta ${d>0?'up':d<0?'dn':''}">${sg(d)} kg</span> desde a anterior`}<br>
+      No período: <span class="delta ${ch>0?'up':ch<0?'dn':''}">${sg(ch)} kg</span>${P.goal?` · meta ${esc(kg(P.goal))} kg (${sg(l.kg-P.goal)})`:''}</p>
+      <svg class="dch" data-p="${esc(P.id)}" role="img" aria-label="Gráfico de ${esc(P.name)}"></svg></div>`}).join('');
+  drawDuo();
+}
+function drawDuo(){if(cur!=='__duo')return;const span=duoSpan();
+  document.querySelectorAll('svg.dch').forEach(svg=>{const P=profiles.find(x=>x.id===svg.dataset.p);if(P)drawChart(svg,kgsOf(P.id),P.goal,span)})}
+const roDuo=new ResizeObserver(drawDuo); roDuo.observe($('#duoCards'));
+$('#duoRange').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;range=b.dataset.r;localSet('range',range);render()});
+
+// ---- resumo: desde o início, mesmo mês do ano anterior e ano a ano
+const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const mesAno=d=>MES[+d.slice(5,7)-1].slice(0,3)+'/'+d.slice(0,4);
+const avgOf=l=>l.reduce((s,w)=>s+w.kg,0)/l.length;
+const cls=n=>n>0?'up':n<0?'dn':'';
+function renderSummary(){
+  const all=kgs(), recs=mine(), el=$('#sum');
+  if(!all.length){el.innerHTML='<p class="note">O resumo aparece depois das primeiras pesagens.</p>';return}
+  const f=all[0], l=all.at(-1), dd=l.kg-f.kg, cw=recs.filter(w=>w.cintura!=null);
+  let h=`<div class="sumh"><div><b class="${cls(dd)}">${sg(dd)} kg</b><span>desde ${mesAno(f.d)}: ${esc(kg(f.kg))} → ${esc(kg(l.kg))} kg</span></div>`;
+  if(cw.length>1){const a=cw[0],b=cw.at(-1),dc=b.cintura-a.cintura;
+    h+=`<div><b class="${cls(dc)}">${dc>0?'+':dc<0?'−':'±'}${esc(cmFmt(Math.abs(Math.round(dc*10)/10)))} cm</b><span>cintura desde ${mesAno(a.d)}: ${esc(cmFmt(a.cintura))} → ${esc(cmFmt(b.cintura))} cm</span></div>`}
+  const ym=l.d.slice(0,7), py=(+ym.slice(0,4)-1)+ym.slice(4), now=all.filter(w=>w.d.startsWith(ym)), bef=all.filter(w=>w.d.startsWith(py));
+  if(bef.length){const dm=avgOf(now)-avgOf(bef);
+    h+=`<div><b class="${cls(dm)}">${sg(dm)} kg</b><span>média de ${MES[+ym.slice(5)-1]}: ${esc(kg(avgOf(now)))} kg agora, ${esc(kg(avgOf(bef)))} kg em ${py.slice(0,4)}</span></div>`}
+  h+='</div>';
+  const years=[...new Set(all.map(w=>w.d.slice(0,4)))].sort().reverse();
+  const rows=years.map(y=>{
+    const ys=all.filter(w=>w.d.startsWith(y)), prevY=all.filter(w=>w.d<y+'-01-01').at(-1), base=prevY||ys[0], v=ys.at(-1).kg-base.kg;
+    const cy=recs.filter(w=>w.d.startsWith(y)&&w.cintura!=null);
+    const mn=Math.min(...ys.map(w=>w.kg)), mx=Math.max(...ys.map(w=>w.kg));
+    return `<tr><td><b>${y}</b><div class="note" style="margin:0">mín ${esc(kg(mn))} · máx ${esc(kg(mx))}${cy.length?` · cintura ${esc(cmFmt(cy[0].cintura))}${cy.length>1?' → '+esc(cmFmt(cy.at(-1).cintura)):''} cm`:''}</div></td>
+      <td class="n">${esc(kg(avgOf(ys)))}</td><td class="n ${cls(v)}">${sg(v)}</td><td class="n">${ys.length}</td></tr>`}).join('');
+  el.innerHTML=h+`<div class="scroll"><table><thead><tr><th>Ano</th><th class="n">Média</th><th class="n">Variação</th><th class="n">Pesagens</th></tr></thead><tbody>${rows}</tbody></table></div><p class="note">Variação: da última pesagem do ano anterior até a última do ano.</p>`;
+}
+
+// ---- widget do Android: manda o peso de quem está usando o celular
+let lastWidget='';
+function pushWidget(){
+  if(!isAndroidApp||typeof Android.setWidget!=='function'||demo) return;
+  const me=(user&&profiles.find(p=>p.email&&p.email.toLowerCase()===user.email.toLowerCase()))||profiles.find(p=>p.id===cur)||profiles[0];
+  if(!me) return; const all=kgsOf(me.id); if(!all.length) return;
+  const l=all.at(-1), pv=all.at(-2), d=pv?Math.round((l.kg-pv.kg)*100)/100:null;
+  const a4=avgOf(all.slice(-4)), b4=all.length>=8?avgOf(all.slice(-8,-4)):null, t=b4==null?'':a4-b4>.1?'subindo':a4-b4<-.1?'descendo':'estável';
+  const o={name:me.name,kg:kg(l.kg),date:br(l.d),delta:d==null?'':sg(d),dir:d==null?0:Math.sign(d),trend:t,goal:me.goal?sg(l.kg-me.goal):''};
+  const j=JSON.stringify(o); if(j===lastWidget) return; lastWidget=j;
+  try{Android.setWidget(j)}catch(e){}
+}
 function hover(e){
-  if(!pts.length) return; const r=$('#ch').getBoundingClientRect(), mx=e.clientX-r.left;
+  if(!pts.length||cur==='__duo') return; const r=$('#ch').getBoundingClientRect(), mx=e.clientX-r.left;
   let b=pts[0]; for(const p of pts) if(Math.abs(p.X-mx)<Math.abs(b.X-mx)) b=p;
   $('#hov').innerHTML=`<line x1="${b.X}" x2="${b.X}" y1="0" y2="${r.height}" stroke="var(--or)" stroke-width="1"/><circle cx="${b.X}" cy="${b.Y}" r="7" fill="none" stroke="var(--or)" stroke-width="2"/>`;
   const i=pts.indexOf(b), pv=pts[i-1]; const dd=pv?b.w.kg-pv.w.kg:null;
@@ -365,7 +452,7 @@ function apply(){
   profiles=Object.values(raw.perfis).sort((a,b)=>(a.order??0)-(b.order??0)||a.id.localeCompare(b.id));
   weighs=Object.values(raw.pesagens);
   if(!localGet('pid')&&user){const m=profiles.find(p=>p.email&&p.email.toLowerCase()===user.email.toLowerCase());if(m)cur=m.id}
-  loaded=true; status(); render(); parse();
+  loaded=true; status(); render(); parse(); pushWidget();
 }
 const setSync=t=>{$('#sync').textContent=t};
 function setDemo(){localSet('demo',JSON.stringify(demo));profiles=demo.profiles;weighs=demo.weighs.map(w=>({id:w.p+'_'+w.d,...w}));loaded=true;render();parse()}

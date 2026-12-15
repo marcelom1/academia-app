@@ -272,6 +272,7 @@ public class MainActivity extends Activity {
             ui.post(() -> { jsReady = true; ui.removeCallbacks(watchdog); if (rescue != null) rescue.setVisibility(android.view.View.GONE); });
         }
         @JavascriptInterface public String version() { return MainActivity.this.version(); }
+        @JavascriptInterface public void setWidget(String json) { WidgetProvider.save(MainActivity.this, json); }
         @JavascriptInterface public void saveFile(String name, String text) { MainActivity.this.saveFile(name, text); }
         @JavascriptInterface public void googleSignIn(String webClientId) { MainActivity.this.googleSignIn(webClientId); }
         @JavascriptInterface public boolean canInstall() {
