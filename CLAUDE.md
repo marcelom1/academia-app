@@ -7,3 +7,7 @@
   só guarda a cópia do dia da migração e a chave do APK. Não editar o `data.json`.
 - O app Android fica em `android/` (pacote `br.marcelo.academia`); cada mudança nela gera um APK nas Releases deste repositório.
 - A chave do APK tem o alias `peso` (foi criada com o nome antigo); não trocar, senão as atualizações não instalam por cima.
+- Samsung Health: o app Android fala com o Health Connect (`android/.../Health.kt`, em Kotlin; o resto é Java).
+  Grava as pesagens do perfil de quem usa o celular (clientRecordId `academia_<perfil>_<data>`) e lê gordura
+  corporal e metabolismo basal, que ficam nas pesagens como `gord` (%) e `tmb` (kcal/dia).
+- A biblioteca do Health Connect exige AGP 8.9.1+, compileSdk 36 e Gradle 8.11.1+ (no workflow também).

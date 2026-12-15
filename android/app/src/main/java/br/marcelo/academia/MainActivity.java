@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
         root = new android.widget.FrameLayout(this);
         root.setBackgroundColor(BG);
         setContentView(root);
+        health = new Health(this, code -> { js(code); return kotlin.Unit.INSTANCE; });
         createWeb();
         // depois de instalar um APK novo, começa com o cache das telas limpo (uma vez)
         android.content.SharedPreferences pr = getSharedPreferences("app", MODE_PRIVATE);
@@ -56,6 +57,7 @@ public class MainActivity extends Activity {
         load(BASE);
     }
 
+    private Health health;
     private long pausedAt = 0;
     @Override
     protected void onPause() { super.onPause(); pausedAt = System.currentTimeMillis(); }
@@ -173,6 +175,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == Health.REQ) { health.onResult(); return; }
         if (req == SAVE_FILE) {
             String text = pendingSave; pendingSave = null;
             boolean ok = false;
@@ -285,6 +288,10 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String version() { return MainActivity.this.version(); }
         @JavascriptInterface public void setWidget(String json) { WidgetProvider.save(MainActivity.this, json); }
+        @JavascriptInterface public String hcStatus() { return health.status(); }
+        @JavascriptInterface public void hcConnect() { runOnUiThread(() -> health.connect()); }
+        @JavascriptInterface public void hcGranted() { runOnUiThread(() -> health.granted()); }
+        @JavascriptInterface public void hcSync(String write, String delete, double since) { runOnUiThread(() -> health.sync(write, delete, (long) since)); }
         @JavascriptInterface public void saveFile(String name, String text) { MainActivity.this.saveFile(name, text); }
         @JavascriptInterface public void googleSignIn(String webClientId) { MainActivity.this.googleSignIn(webClientId); }
         @JavascriptInterface public boolean canInstall() {

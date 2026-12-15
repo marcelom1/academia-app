@@ -196,6 +196,15 @@ body.setup #setup{display:block}body.setup .app{display:none}
   </form>
   <div class="set" style="margin-top:8px"><button type="button" class="lnk" id="bNew">Adicionar outra pessoa</button></div>
 
+  <div id="hcBox" hidden>
+    <h3>Samsung Health</h3>
+    <div class="panel">
+      <p style="margin:0" id="hcTxt">Traz a gordura corporal medida pelo relógio e manda as suas pesagens para o Samsung Health.</p>
+      <p class="note" id="hcMsg"></p>
+      <div class="row"><button type="button" class="pri" id="hcBtn">Conectar</button><button type="button" id="hcSyncBtn" hidden>Sincronizar agora</button></div>
+    </div>
+  </div>
+
   <h3>Dados</h3>
   <div class="set">
     <button type="button" class="lnk" id="bImpOpen">Importar do bloco de notas</button>
@@ -307,7 +316,7 @@ function render(){
   if(!all.length){
     $('#cur').innerHTML='–<small>kg</small>';
     $('#curSub').textContent=loaded?(cur?'Nenhuma pesagem ainda. Toque em “+ Nova pesagem” ou importe do bloco de notas em Ajustes.':'Crie um perfil em Ajustes.'):'Carregando…';
-    $('#stats').innerHTML='';$('#extra').innerHTML='';renderList();
+    $('#stats').innerHTML='';$('#extra').innerHTML=fatCard(recs);drawFat();renderList();
     draw();renderSummary();return;
   }
   const last=all[all.length-1], prev=all[all.length-2];
@@ -332,7 +341,8 @@ function render(){
     [esc(kg(mn))+' / '+esc(kg(mx)),'menor / maior no período'],
   ];
   $('#stats').innerHTML=items.map(i=>`<div><b>${i[0]}</b><span>${i[1]}</span></div>`).join('');
-  $('#extra').innerHTML=goalCard(P,all,r)+whtrCard(P,recs);
+  $('#extra').innerHTML=goalCard(P,all,r)+fatCard(recs)+whtrCard(P,recs);
+  drawFat();
   renderList();
   renderSummary();
   draw();
@@ -345,7 +355,7 @@ function renderList(){
   for(const w of recs.slice().reverse()){
     if(w.d.slice(0,4)!==yr){if(yr)h+='</ul>';yr=w.d.slice(0,4);h+=`<div class="yr">${yr}</div><ul class="hl">`}
     const i=all.indexOf(w), d=w.kg!=null&&i>0?w.kg-all[i-1].kg:null;
-    const t=[w.hora,w.cintura!=null?'cintura '+cmFmt(w.cintura)+' cm':'',w.obs].filter(Boolean).map(esc).join(' · ');
+    const t=[w.hora,w.cintura!=null?'cintura '+cmFmt(w.cintura)+' cm':'',w.gord!=null?'gordura '+pct(w.gord):'',w.obs].filter(Boolean).map(esc).join(' · ');
     h+=`<li><button type="button" data-e="${esc(w.id)}" aria-label="Editar ${br(w.d)}"><span>${br(w.d)}</span><span class="k">${w.kg!=null?kg(w.kg):'–'}</span><span class="m">${t}</span><span class="r ${cls(d)}">${d==null?'':sg(d)+' kg'}</span></button></li>`;
   }
   $('#list').innerHTML=h+'</ul>';
@@ -413,7 +423,7 @@ function renderDuo(){
     const win=span?all.filter(w=>toDate(w.d).getTime()>=span.t0):all, ch=win.length?l.kg-win[0].kg:0;
     return `<div class="panel"><h2>${esc(P.name)}</h2><div class="dbig">${esc(kg(l.kg))}<small>kg</small></div>
       <p class="sub">Em ${br(l.d)}${d==null?'':` · <span class="delta ${d>0?'up':d<0?'dn':''}">${sg(d)} kg</span> desde a anterior`}<br>
-      No período: <span class="delta ${ch>0?'up':ch<0?'dn':''}">${sg(ch)} kg</span>${(rr=>rr?` · ritmo ${sg(rr.wk)} kg/sem`:'')(rate(all,toDate(l.d).getTime()))}${P.goal?` · meta ${esc(kg(P.goal))} kg (${sg(l.kg-P.goal)})`:''}</p>
+      No período: <span class="delta ${ch>0?'up':ch<0?'dn':''}">${sg(ch)} kg</span>${(rr=>rr?` · ritmo ${sg(rr.wk)} kg/sem`:'')(rate(all,toDate(l.d).getTime()))}${(g=>g?`<br>Gordura ${pct(g.gord)} em ${br(g.d)}`:'')(weighs.filter(w=>w.p===P.id&&w.gord!=null).sort((a,b)=>a.d<b.d?-1:1).at(-1))}${P.goal?` · meta ${esc(kg(P.goal))} kg (${sg(l.kg-P.goal)})`:''}</p>
       <svg class="dch" data-p="${esc(P.id)}" role="img" aria-label="Gráfico de ${esc(P.name)}"></svg></div>`}).join('');
   drawDuo();
 }
@@ -458,6 +468,22 @@ function goalCard(P,all,r){
   const li=steps.slice(0,3).map(x=>`<li><span>${esc(kg(x))} kg</span><span>${quando(at(x))}</span></li>`).join('')+`<li><span><b>${esc(kg(g))} kg (meta)</b></span><span>${quando(tg)}</span></li>`;
   return h+`<div class="lead">Previsão: ${quando(tg)}</div><p class="note">Faltam ${esc(kg(Math.abs(falta)))} kg. Conta feita com o ritmo ${per} (${sg(r.wk)} kg/sem); muda conforme as próximas pesagens.</p><ul>${li}</ul></div>`;
 }
+// ---- gordura corporal (relógio, via Samsung Health / Health Connect)
+const pct=n=>n.toFixed(1).replace('.',',')+'%';
+function fatCard(recs){
+  const f=recs.filter(w=>w.gord!=null); if(!f.length) return '';
+  const l=f.at(-1), lt=toDate(l.d).getTime(), days=RANGES.find(x=>x[0]===range)[2];
+  const win=f.filter(w=>toDate(w.d).getTime()>=lt-days*DAY), ch=l.gord-win[0].gord;
+  const tm=recs.filter(w=>w.tmb!=null).at(-1);
+  return `<div class="panel ins"><h2>Gordura corporal <small style="font-weight:400">· relógio</small></h2>
+    <div class="lead">${pct(l.gord)}${win.length>1?` · <span class="${cls(ch)}">${ch>0?'+':ch<0?'−':'±'}${Math.abs(ch).toFixed(1).replace('.',',')} pontos</span> <small style="font-size:14px;color:var(--mut)">desde ${brShort(win[0].d)}</small>`:''}</div>
+    <p class="note">Última medição em ${br(l.d)}.${tm?` Metabolismo basal: ${Math.round(tm.tmb).toLocaleString('pt-BR')} kcal/dia.`:''} Para comparar melhor, meça sempre nas mesmas condições (mesmo horário, antes do treino).</p>
+    ${f.length>1?'<svg class="dch" id="chFat" role="img" aria-label="Gráfico da gordura corporal"></svg>':''}</div>`;
+}
+function drawFat(){const svg=document.getElementById('chFat');if(!svg||view!=='inicio')return;
+  drawChart(svg,mine().filter(w=>w.gord!=null).map(w=>({d:w.d,kg:w.gord})),null)}
+new ResizeObserver(()=>drawFat()).observe(document.getElementById('extra'));
+
 // ---- cintura/altura (NICE NG246: abaixo de 0,50 saudável; 0,50–0,59 risco aumentado; 0,60+ risco maior)
 const alt=t=>{const v=parseFloat(String(t||'').trim().replace(',','.'));return isFinite(v)&&v>=100&&v<=230?Math.round(v*10)/10:null};
 const r2=n=>n.toFixed(2).replace('.',',');
@@ -488,6 +514,9 @@ function renderSummary(){
   const P=prof();
   if(P?.alt&&cw.length){const a=cw[0].cintura/P.alt,b=cw.at(-1).cintura/P.alt,[bt,bc]=whtrBand(b);
     h+=`<div><b class="${bc}">${r2(b)}</b><span>cintura/altura (${bt})${cw.length>1?`; era ${r2(a)} em ${mesAno(cw[0].d)}`:''}</span></div>`}
+  const fg=recs.filter(w=>w.gord!=null);
+  if(fg.length>1){const a=fg[0],b=fg.at(-1),dg=b.gord-a.gord;
+    h+=`<div><b class="${cls(dg)}">${dg>0?'+':dg<0?'−':'±'}${Math.abs(dg).toFixed(1).replace('.',',')} pontos</b><span>gordura corporal desde ${mesAno(a.d)}: ${pct(a.gord)} → ${pct(b.gord)}</span></div>`}
   const ym=l.d.slice(0,7), py=(+ym.slice(0,4)-1)+ym.slice(4), now=all.filter(w=>w.d.startsWith(ym)), bef=all.filter(w=>w.d.startsWith(py));
   if(bef.length){const dm=avgOf(now)-avgOf(bef);
     h+=`<div><b class="${cls(dm)}">${sg(dm)} kg</b><span>média de ${MES[+ym.slice(5)-1]}: ${esc(kg(avgOf(now)))} kg agora, ${esc(kg(avgOf(bef)))} kg em ${py.slice(0,4)}</span></div>`}
@@ -601,6 +630,7 @@ function apply(){
   weighs=Object.values(raw.pesagens);
   if(!localGet('pid')&&user){const m=profiles.find(p=>p.email&&p.email.toLowerCase()===user.email.toLowerCase());if(m)cur=m.id}
   loaded=true; status(); render(); parse(); pushWidget();
+  if(hasHC()&&!hcState){try{Android.hcGranted()}catch(e){}} else hcSync(false);
 }
 const setSync=t=>{$('#sync').textContent=t};
 function setDemo(){localSet('demo',JSON.stringify(demo));profiles=demo.profiles;weighs=demo.weighs.map(w=>({id:w.p+'_'+w.d,...w}));loaded=true;render();parse()}
@@ -608,10 +638,11 @@ function setDemo(){localSet('demo',JSON.stringify(demo));profiles=demo.profiles;
 // gravações (uma pesagem por perfil por dia: gravar na mesma data substitui)
 const quem=()=>user?(user.displayName||user.email):'';
 // um registro por perfil por dia: {p, d, kg?, cintura?, hora?, obs?, at, por}
-function wDoc(x){const o={p:x.p,d:x.d,at:Date.now(),por:quem()};for(const k of ['kg','cintura','hora','obs'])if(x[k]!=null&&x[k]!=='')o[k]=x[k];return o}
+const FIELDS=['kg','cintura','hora','obs','gord','tmb'];   // gord = gordura corporal (%), tmb = metabolismo basal (kcal/dia), vindos do Samsung Health
+function wDoc(x){const o={p:x.p,d:x.d,at:Date.now(),por:x.por||quem()};for(const k of FIELDS)if(x[k]!=null&&x[k]!=='')o[k]=x[k];return o}
 // junta com o que já existe na data (o que vier vazio mantém o valor antigo); replace=true troca tudo
 function merged(x,replace){const old=weighs.find(w=>w.p===x.p&&w.d===x.d);if(!old||replace)return wDoc(x);
-  const o={...old};delete o.id;for(const k of ['kg','cintura','hora','obs'])if(x[k]!=null&&x[k]!=='')o[k]=x[k];return {...wDoc(o)}}
+  const o={...old,por:x.por};delete o.id;for(const k of FIELDS)if(x[k]!=null&&x[k]!=='')o[k]=x[k];return {...wDoc(o)}}
 async function saveMany(list,replace){   // list: [{p,d,kg?,cintura?,hora?,obs?}]
   const docs=list.map(x=>merged(x,replace));
   if(demo){for(const o of docs){demo.weighs=demo.weighs.filter(w=>!(w.p===o.p&&w.d===o.d));demo.weighs.push(o)}setDemo();return}
@@ -632,7 +663,7 @@ const fail=e=>{console.error(e);flash('Não foi possível salvar. Tente de novo.
 
 // ---- events
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;cur=b.dataset.p;localSet('pid',cur);$('#tip').textContent='Toque no gráfico para ver cada pesagem';render();parse()});
-function go(v){view=v;localSet('view',v);render();scrollTo(0,0)}
+function go(v){view=v;localSet('view',v);render();scrollTo(0,0);if(v==='ajustes')hcShow()}
 document.querySelector('nav.tab').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)go(b.dataset.v)});
 $('#range').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;range=b.dataset.r;localSet('range',range);render()});
 
@@ -649,9 +680,9 @@ $('#eDate').addEventListener('change',fillEntry);
 $('#fEntry').addEventListener('submit',async e=>{e.preventDefault();
   const rk=$('#eKg').value.trim(), rc=$('#eCm').value.trim(), d=$('#eDate').value, v=rk?num(rk):null, c=rc?cm(rc):null, msg=t=>$('#eMsg').textContent=t;
   if(!d){msg('Escolha a data.');return} if(rk&&!v){msg('Digite um peso válido, como 65,40.');return} if(rc&&!c){msg('Digite a cintura em cm, como 94.');return}
-  if(!v&&!c){msg('Digite o peso, a cintura ou os dois.');return}
+  if(!v&&!c&&editing?.gord==null){msg('Digite o peso, a cintura ou os dois.');return}
   $('#dEntry').close();
-  try{await saveMany([{p:cur,d,kg:v,cintura:c,hora:editing?.hora,obs:$('#eObs').value.trim()}],true);
+  try{await saveMany([{p:cur,d,kg:v,cintura:c,hora:editing?.hora,obs:$('#eObs').value.trim(),gord:editing?.gord,tmb:editing?.tmb}],true);
     flash((editing?'Atualizado: ':'Salvo: ')+br(d)+(v?' · '+kg(v)+' kg':'')+(c?' · cintura '+cmFmt(c)+' cm':''));render()}catch(er){fail(er)}});
 $('#eDel').addEventListener('click',async()=>{if(!editing)return;const w=editing;$('#dEntry').close();
   if(!await ask('Apagar pesagem',`<p>Apagar o registro de ${br(w.d)}${w.kg!=null?' ('+kg(w.kg)+' kg)':''}?</p>`,'Apagar'))return;
@@ -671,6 +702,58 @@ $('#bNew').addEventListener('click',async()=>{
 $('#bImpOpen').addEventListener('click',()=>{parse();$('#dImp').showModal()});
 $('#bCopy').addEventListener('click',async()=>{const t=mine().map(w=>br(w.d)+' -'+(w.kg!=null?' peso '+kg(w.kg):'')+(w.cintura!=null?' cintura '+cmFmt(w.cintura):'')+(w.obs?' ('+w.obs+')':'')).join('\n');
   try{await navigator.clipboard.writeText(t);flash('Histórico copiado.')}catch(e){await ask('Copie o texto',`<textarea readonly style="min-height:240px">${esc(t)}</textarea>`)}});
+
+// ---- Samsung Health (Health Connect), só no app Android.
+// Grava as pesagens de quem está usando o celular (o perfil com a conta Google dele) e lê a gordura corporal
+// e o metabolismo basal do relógio. Cada pessoa sincroniza o próprio perfil no próprio celular.
+const hasHC=()=>isAndroidApp&&typeof Android.hcStatus==='function';
+let hcState=null, hcBusy=false, hcLast=0;
+const meProfile=()=>user&&profiles.find(p=>p.email&&p.email.toLowerCase()===user.email.toLowerCase());
+function hcShow(){
+  if(!hasHC()||demo) return; $('#hcBox').hidden=false;
+  const st=Android.hcStatus(), on=hcState&&hcState.status==='ok'&&(hcState.fat||hcState.write), me=meProfile();
+  const last=+localGet('hc_at')||0;
+  if(st==='none'){$('#hcTxt').textContent='Este celular não tem o Health Connect, então não dá para ligar com o Samsung Health.';$('#hcBtn').hidden=true;$('#hcSyncBtn').hidden=true;$('#hcMsg').textContent='';return}
+  if(st==='update'){$('#hcBtn').textContent='Instalar Health Connect';$('#hcBtn').hidden=false;$('#hcSyncBtn').hidden=true;$('#hcMsg').textContent='Primeiro instale ou atualize o Health Connect na Play Store.';return}
+  $('#hcBtn').hidden=!!on; $('#hcBtn').textContent='Conectar'; $('#hcSyncBtn').hidden=!on;
+  if(!me){$('#hcMsg').textContent='Para sincronizar, coloque a sua conta Google no seu perfil (Perfil → Conta Google).';return}
+  if(on){const parts=[hcState.write?'manda as pesagens de '+me.name:'',hcState.fat?'traz a gordura corporal':''].filter(Boolean);
+    $('#hcTxt').textContent='Conectado: '+parts.join(' e ')+'.';
+    $('#hcMsg').textContent=(last?'Última sincronização: '+new Date(last).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'. ':'')+(hcState.history===false&&hcState.fat?'O Android só libera as medições dos últimos 30 dias antes da conexão. ':'');}
+  else $('#hcMsg').textContent='Depois de tocar em Conectar, marque as opções na tela do Android. No Samsung Health, ligue também: Configurações → Health Connect.';
+}
+window.onHealth=j=>{try{hcState=JSON.parse(j)}catch(e){return}
+  if(hcState.status==='error')$('#hcMsg').textContent='Erro: '+hcState.error;
+  hcShow(); if(hcState.status==='ok'&&(hcState.fat||hcState.write)){localSet('hc_on','1');hcSync(true)}};
+$('#hcBtn').addEventListener('click',()=>{$('#hcMsg').textContent='Abrindo…';Android.hcConnect()});
+$('#hcSyncBtn').addEventListener('click',()=>hcSync(true,true));
+function hcSync(force,manual){
+  if(!hasHC()||demo||!loaded||hcBusy||Android.hcStatus()!=='ok'||!localGet('hc_on')) return;
+  if(!force&&Date.now()-hcLast<5*60e3) return;
+  const me=meProfile(); if(!me){hcShow();return}
+  // pesagens a gravar: só as que mudaram desde a última vez (guardadas por data com o "at" de cada uma)
+  let sent={}; try{sent=JSON.parse(localGet('hc_sent_'+me.id)||'{}')}catch(e){}
+  const mineW=weighs.filter(w=>w.p===me.id&&w.kg!=null), write=[], keep={};
+  for(const w of mineW){keep[w.id]=w.at||1; if(sent[w.id]!==(w.at||1)) write.push({id:w.id,d:w.d,hora:w.hora||'',kg:w.kg,v:w.at||1})}
+  const del=Object.keys(sent).filter(id=>!keep[id]);
+  const since=Math.max(0,(+localGet('hc_read')||0)-3*DAY);
+  hcBusy=true; hcLast=Date.now(); if(manual)$('#hcMsg').textContent='Sincronizando…';
+  window.onHealthData=async j=>{hcBusy=false; let r; try{r=JSON.parse(j)}catch(e){return}
+    if(!r.ok){$('#hcMsg').textContent='Não consegui sincronizar: '+r.error;return}
+    localSet('hc_sent_'+me.id,JSON.stringify(keep)); localSet('hc_read',String(Date.now())); localSet('hc_at',String(Date.now()));
+    // última medição de cada dia
+    const day={}; for(const x of r.fat||[]) if(!day[x.d]||day[x.d].t<x.t) day[x.d]={t:x.t,gord:Math.round(x.v*10)/10};
+    for(const x of r.bmr||[]){const o=day[x.d]||(day[x.d]={t:0});if(!o.bt||o.bt<x.t){o.bt=x.t;o.tmb=Math.round(x.v)}}
+    const upd=[]; for(const[d,o] of Object.entries(day)){const old=weighs.find(w=>w.id===me.id+'_'+d);
+      if(o.gord!=null&&old?.gord===o.gord&&(o.tmb==null||old?.tmb===o.tmb)) continue;
+      if(o.gord==null&&(old?.tmb===o.tmb)) continue;
+      if(o.gord==null&&!old) continue;   // metabolismo basal sozinho não cria um dia novo
+      upd.push({p:me.id,d,gord:o.gord,tmb:o.tmb,por:'Samsung Health'})}
+    if(upd.length){try{await saveMany(upd)}catch(e){console.error(e)}}
+    hcShow(); if(manual)flash(`Samsung Health: ${r.written} pesagem(ns) enviada(s)`+(upd.length?`, ${upd.length} medição(ões) de gordura recebida(s).`:'.'));
+  };
+  Android.hcSync(JSON.stringify(write),JSON.stringify(del),since);
+}
 
 // ---- import parser: entende "dd/mm/aaaa [hh:mm] - [97cm cintura] [peso 70,70] [cintura 95,5] (observação)"
 const cm=t=>{const v=parseFloat(String(t||'').trim().replace(',','.'));return isFinite(v)&&v>=40&&v<=200?Math.round(v*10)/10:null};
@@ -734,19 +817,19 @@ $('#bOut').addEventListener('click',async()=>{
   if(demo){demo=null;try{localStorage.removeItem('peso_demo')}catch(e){};location.reload();return}
   stop();try{await fb.signOut(fbAuth)}catch(e){};location.reload()});
 // backup: um arquivo JSON {profiles, weighs}; também aceita o data.json antigo do repositório academia-dados (ex-peso-dados)
-function backupObj(){return {app:'academia',version:2,exportedAt:new Date().toISOString(),profiles:profiles.map(({id,name,goal,alt,order,email})=>({id,name,goal,alt,order,email})),weighs:weighs.map(({p,d,kg,cintura,hora,obs,at})=>({p,d,kg,cintura,hora,obs,at}))}}
+function backupObj(){return {app:'academia',version:2,exportedAt:new Date().toISOString(),profiles:profiles.map(({id,name,goal,alt,order,email})=>({id,name,goal,alt,order,email})),weighs:weighs.map(({p,d,kg,cintura,hora,obs,gord,tmb,at})=>({p,d,kg,cintura,hora,obs,gord,tmb,at}))}}
 $('#bBak').addEventListener('click',()=>{const name='academia-'+todayStr()+'.json', t=JSON.stringify(backupObj(),null,1);
   if(isAndroidApp&&typeof Android.saveFile==='function'){window.onFileSaved=ok=>{if(ok!==null)flash(ok?'Backup salvo.':'Não consegui salvar o backup.')};Android.saveFile(name,t);return}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download=name;a.click()});
 $('#bRest').addEventListener('click',()=>$('#fRest').click());
 $('#fRest').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   let d;try{d=JSON.parse(await f.text())}catch(er){flash('Arquivo inválido.');return}
-  const ps=(d.profiles||[]).filter(p=>p&&p.id&&p.name), ws=(d.weighs||[]).filter(w=>w&&w.p&&/^\d{4}-\d\d-\d\d$/.test(w.d)&&(+w.kg>0||+w.cintura>0));
+  const ps=(d.profiles||[]).filter(p=>p&&p.id&&p.name), ws=(d.weighs||[]).filter(w=>w&&w.p&&/^\d{4}-\d\d-\d\d$/.test(w.d)&&(+w.kg>0||+w.cintura>0||+w.gord>0));
   if(!ws.length&&!ps.length){flash('Nenhuma pesagem no arquivo.');return}
   const ok=await ask('Importar backup',`<p>${ps.length} perfil(is) e ${ws.length} pesagem(ns). Os registros do arquivo são adicionados ou atualizados; nada é apagado.</p>`,'Importar');
   if(!ok)return;
   for(const p of ps){const old=profiles.find(x=>x.id===p.id);await saveP({...p,...(old?{order:old.order}:{order:p.order??profiles.length})})}
-  await saveMany(ws.map(w=>({p:w.p,d:w.d,kg:+w.kg>0?+w.kg:null,cintura:+w.cintura>0?+w.cintura:null,hora:w.hora||null,obs:w.obs||null})));flash(ws.length+' pesagens importadas.')});
+  await saveMany(ws.map(w=>({p:w.p,d:w.d,kg:+w.kg>0?+w.kg:null,cintura:+w.cintura>0?+w.cintura:null,hora:w.hora||null,obs:w.obs||null,gord:+w.gord>0?+w.gord:null,tmb:+w.tmb>0?+w.tmb:null})));flash(ws.length+' pesagens importadas.')});
 
 // atualização do app Android pelas Releases (repositório público, não precisa de token)
 const verNum=v=>+((String(v).match(/(\d+)\s*$/)||[0,0])[1]);
@@ -764,7 +847,7 @@ $('#bUpd').addEventListener('click',()=>{if(!updInfo)return;
   $('#updMsg').textContent='Baixando… 0%';Android.installUpdate(updInfo.url,'')});
 window.onUpdateProgress=p=>{$('#updMsg').textContent=p<100?`Baixando… ${p}%`:'Baixado! Na tela do Android, toque em “Atualizar” (ou “Instalar”).'};
 window.onUpdateError=m=>{$('#updMsg').textContent='Não consegui baixar ('+m+'). Tente de novo com internet.'};
-window.onAndroidResume=()=>{checkUpdate();checkScreens();if(!document.body.classList.contains('setup'))render()};
+window.onAndroidResume=()=>{checkUpdate();checkScreens();hcSync(false);if(!document.body.classList.contains('setup'))render()};
 window.onAndroidBack=()=>{for(const d of document.querySelectorAll('dialog'))if(d.open){d.close('no');return true}
   if(view!=='inicio'&&!document.body.classList.contains('setup')){go('inicio');return true}return false};
 
