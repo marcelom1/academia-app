@@ -86,15 +86,9 @@ body.setup #setup{display:block}body.setup .app{display:none}
 <div id="banner"></div>
 <section id="setup" class="band">
   <h1>Diário de pesagem</h1>
-  <p class="sub">Conecte este aparelho ao repositório privado onde ficam as pesagens. Isso é feito uma vez só por celular.</p>
-  <form id="fSetup">
-    <label for="sOwner">Usuário do GitHub</label><input id="sOwner" autocapitalize="off" autocomplete="off" required>
-    <label for="sRepo">Repositório privado dos dados</label><input id="sRepo" value="peso-dados" autocapitalize="off" autocomplete="off" required>
-    <label for="sTok">Token de acesso (fine-grained)</label><input id="sTok" type="password" placeholder="github_pat_..." autocapitalize="off" autocomplete="off" required>
-    <p class="note">O token fica salvo só neste aparelho. Crie um token com acesso <b>apenas</b> ao repositório de dados e permissão <b>Contents: Read and write</b> (veja o README).</p>
-    <div class="row"><button class="pri" type="submit">Conectar</button><button type="button" id="bDemo" class="ghost">Só testar (modo demonstração)</button></div>
-    <p class="note warn" id="setupMsg"></p>
-  </form>
+  <p class="sub">Entre com a sua conta Google. Só as contas liberadas veem e gravam as pesagens.</p>
+  <div class="row" style="margin-top:20px"><button class="pri" type="button" id="bLogin">Entrar com Google</button><button type="button" id="bDemo" class="ghost">Só testar (modo demonstração)</button></div>
+  <p class="note warn" id="setupMsg"></p>
 </section>
 <div class="app">
 <header class="band"><div class="wrap">
@@ -133,7 +127,7 @@ body.setup #setup{display:block}body.setup .app{display:none}
       <button type="submit" style="grid-column:auto">Salvar meta</button>
     </form>
     <div class="row">
-      <button class="sm" id="bRen" type="button">Renomear perfil</button>
+      <button class="sm" id="bRen" type="button">Editar perfil</button>
       <button class="sm" id="bNew" type="button">Novo perfil</button>
       <button class="sm ghost" id="bCopy" type="button">Copiar como texto</button>
     </div>
@@ -152,10 +146,16 @@ body.setup #setup{display:block}body.setup .app{display:none}
     <h2>Histórico</h2>
     <div class="list" id="list"></div>
     <div class="cfg">
-      <button class="sm" id="bSync" type="button">Sincronizar</button>
       <button class="sm" id="bBak" type="button">Baixar backup</button>
-      <button class="sm" id="bTok" type="button">Trocar token</button>
-      <button class="sm ghost" id="bOut" type="button">Desconectar</button>
+      <button class="sm" id="bRest" type="button">Importar backup</button>
+      <input type="file" id="fRest" accept=".json,application/json" hidden>
+      <button class="sm ghost" id="bOut" type="button">Sair</button>
+    </div>
+    <p class="note" id="who"></p>
+    <div id="upd" class="panel" style="display:none;margin-top:16px;border:2px solid var(--or)">
+      <h2>Nova versão do app <span id="updV"></span></h2>
+      <p class="note" id="updMsg">O app baixa a atualização e o Android pede para você confirmar.</p>
+      <div class="row"><button class="pri sm" id="bUpd" type="button">Atualizar agora</button></div>
     </div>
   </section>
 </div></main>
@@ -291,68 +291,98 @@ function ask(title,body,okText='OK'){
 }
 function flash(t){$('#addMsg').textContent=t;clearTimeout(flash.t);flash.t=setTimeout(()=>$('#addMsg').textContent='',4000)}
 
-// ---- dados: data.json no repositório privado; cada alteração vira um commit
+// ---- dados: Firebase (Firestore), igual aos apps de finanças e de ordens de serviço.
+// perfis/<id> {name, goal, order, email}  ·  pesagens/<perfil>_<AAAA-MM-DD> {p, d, kg, at, por}
+// Sem internet o próprio Firestore guarda as gravações e envia quando a conexão voltar.
+// O modo demonstração não usa o Firebase: os dados ficam só neste aparelho.
+const FIREBASE_CONFIG = {
+  apiKey: 'COLE_AQUI',
+  authDomain: 'peso-dados.firebaseapp.com',
+  projectId: 'peso-dados',
+  storageBucket: 'peso-dados.firebasestorage.app',
+  messagingSenderId: '',
+  appId: '',
+};
+const GOOGLE_WEB_CLIENT_ID = '';   // login nativo no app Android
+const fbConfigured = () => !/^COLE/.test(FIREBASE_CONFIG.apiKey);
+const isAndroidApp = !!window.Android;
 const J=(k,d)=>{try{const v=localStorage.getItem('peso_'+k);return v?JSON.parse(v):d}catch(e){return d}};
-let cfg=J('cfg',null), base=J('base',null), sha=localGet('sha'), pending=J('pend',[]);
-const emptyData=()=>({version:1,profiles:[{id:'eu',name:'Eu'}],weighs:[]});
-function persist(){localSet('base',JSON.stringify(base));localSet('pend',JSON.stringify(pending));localSet('sha',sha||'')}
-function applyOp(d,op){
-  d={...d,profiles:[...(d.profiles||[])],weighs:[...(d.weighs||[])]};
-  if(op.t==='w'){d.weighs=d.weighs.filter(w=>!(w.p===op.p&&w.d===op.d));d.weighs.push({p:op.p,d:op.d,kg:op.kg,at:op.at})}
-  else if(op.t==='del'){d.weighs=d.weighs.filter(w=>!(w.p===op.p&&w.d===op.d))}
-  else if(op.t==='prof'){const o={id:op.id,name:op.name,...(op.goal?{goal:op.goal}:{})};const i=d.profiles.findIndex(x=>x.id===op.id);if(i>=0)d.profiles[i]=o;else d.profiles.push(o)}
-  d.weighs.sort((a,b)=>a.p===b.p?(a.d<b.d?-1:1):(a.p<b.p?-1:1));
-  return d;
+let demo=J('demo',null);   // {profiles, weighs} quando em modo demonstração
+let fb=null, fbAuth=null, fbDb=null, unsub=[], raw={}, meta={}, user=null;
+
+async function fbInit(){
+  if(fb) return;
+  const m=await import('./vendor/firebase.js');
+  const app=m.initializeApp(FIREBASE_CONFIG);
+  fbAuth=m.getAuth(app);
+  fbDb=m.initializeFirestore(app,{localCache:m.persistentLocalCache({tabManager:m.persistentMultipleTabManager()})});
+  m.getRedirectResult(fbAuth).catch(e=>console.error(e));
+  fb=m;
 }
-function recompute(){let d=base||emptyData();for(const op of pending)d=applyOp(d,op);profiles=d.profiles;weighs=d.weighs.map(w=>({id:w.p+'_'+w.d,...w}))}
-const opLabel=o=>{const n=profiles.find(p=>p.id===o.p)?.name||o.p;return o.t==='w'?`${n} ${br(o.d)}: ${kg(o.kg)} kg`:o.t==='del'?`Apaga ${n} ${br(o.d)}`:`Perfil ${o.name}`};
-function b64e(str){const b=new TextEncoder().encode(str);let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode(...b.subarray(i,i+0x8000));return btoa(s)}
-function b64d(x){const bin=atob(x.replace(/\n/g,''));return new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)))}
-function gh(method,body,accept,c=cfg){
-  return fetch(`https://api.github.com/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}/contents/data.json`,{method,cache:'no-store',body:body&&JSON.stringify(body),
-    headers:{Authorization:`Bearer ${c.token}`,Accept:accept||'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});
+// No app Android o Google bloqueia o login dentro da tela do app: lá o login é pela janela nativa
+function androidGoogleToken(){
+  return new Promise((ok,fail)=>{
+    window.onGoogleToken=(t,err)=>{window.onGoogleToken=null;t?ok(t):fail(new Error(err||'O Google não devolveu o login'))};
+    Android.googleSignIn(GOOGLE_WEB_CLIENT_ID);
+  });
 }
-async function loadRemote(c=cfg){
-  const r=await gh('GET',null,null,c);
-  if(r.status===404) return {data:null,sha:null};
-  if(!r.ok) throw Object.assign(new Error('GitHub '+r.status),{status:r.status});
-  const j=await r.json(); let t=j.content?b64d(j.content):'';
-  if(!t&&j.size>0) t=await (await gh('GET',null,'application/vnd.github.raw+json',c)).text();
-  return {data:t?JSON.parse(t):null,sha:j.sha};
+async function signIn(){
+  await fbInit();
+  if(isAndroidApp) return fb.signInWithCredential(fbAuth,fb.GoogleAuthProvider.credential(await androidGoogleToken()));
+  const p=new fb.GoogleAuthProvider(); p.setCustomParameters({prompt:'select_account'});
+  try{await fb.signInWithPopup(fbAuth,p)}
+  catch(e){
+    if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/cancelled-popup-request'].includes(e.code)) await fb.signInWithRedirect(fbAuth,p);
+    else if(e.code!=='auth/popup-closed-by-user') throw e;
+  }
+}
+function stop(){unsub.forEach(f=>f());unsub=[];raw={};meta={}}
+function fbErr(e){
+  console.error(e);
+  if(e?.code==='permission-denied'){stop();showLogin(`A conta ${user?.email||''} não tem acesso a estes dados. Entre com a conta Google certa.`);fb.signOut(fbAuth).catch(()=>{})}
+}
+function listen(){
+  stop();
+  for(const col of ['perfis','pesagens']) unsub.push(fb.onSnapshot(fb.collection(fbDb,col),{includeMetadataChanges:true},snap=>{
+    const m={}; snap.forEach(d=>{m[d.id]={...d.data(),id:d.id}}); raw[col]=m;
+    meta[col]={pending:snap.metadata.hasPendingWrites,server:!snap.metadata.fromCache};
+    apply();
+  },fbErr));
+}
+function status(){
+  const ms=Object.values(meta); if(ms.length<2) return;
+  const pend=ms.some(m=>m.pending), on=ms.every(m=>m.server);
+  setSync(pend?(on?'· salvando…':'· offline, salva quando voltar'):on?'· salvo':'· offline');
+}
+function apply(){
+  if(!raw.perfis||!raw.pesagens) return;
+  profiles=Object.values(raw.perfis).sort((a,b)=>(a.order??0)-(b.order??0)||a.id.localeCompare(b.id));
+  weighs=Object.values(raw.pesagens);
+  if(!localGet('pid')&&user){const m=profiles.find(p=>p.email&&p.email.toLowerCase()===user.email.toLowerCase());if(m)cur=m.id}
+  loaded=true; status(); render(); parse();
 }
 const setSync=t=>{$('#sync').textContent=t};
-let syncing=false, again=false, syncT=null;
-async function sync(manual){
-  if(!cfg) return;
-  if(cfg.demo){base={...applyOpAll()};pending=[];persist();setSync('· demonstração');return}
-  if(syncing){again=true;return}
-  syncing=true; setSync('· sincronizando…');
-  try{
-    for(let t=0;t<4;t++){
-      const rem=await loadRemote(), batch=pending.slice();
-      if(!batch.length){if(rem.data){base=rem.data;sha=rem.sha}break}
-      let d=rem.data||emptyData(); for(const op of batch) d=applyOp(d,op);
-      const msg=batch.map(opLabel).slice(0,5).join(' | ')+(batch.length>5?` (+${batch.length-5})`:'');
-      const r=await gh('PUT',{message:msg,content:b64e(JSON.stringify(d,null,1)),...(rem.sha?{sha:rem.sha}:{})});
-      if(r.status===409||r.status===422){await new Promise(ok=>setTimeout(ok,600*(t+1)));continue}
-      if(!r.ok) throw Object.assign(new Error('GitHub '+r.status),{status:r.status});
-      base=d; sha=(await r.json()).content.sha; pending=pending.slice(batch.length); break;
-    }
-    persist(); recompute(); loaded=true; banner(''); render(); parse();
-    setSync(pending.length?`· ${pending.length} pendente(s)`:'· salvo');
-    if(manual) flash('Sincronizado com o GitHub.');
-  }catch(e){
-    console.error(e); const auth=e.status===401||e.status===403||e.status===404;
-    setSync(auth?'· erro no token':pending.length?`· offline, ${pending.length} pendente(s)`:'· offline');
-    if(auth) banner('O GitHub recusou o acesso: o token pode ter expirado. Use “Trocar token” no fim da página.');
-    if(manual&&!auth) flash('Sem conexão com o GitHub. As pesagens ficam guardadas aqui e sobem depois.');
-  }finally{syncing=false;if(again){again=false;sync()}}
+function setDemo(){localSet('demo',JSON.stringify(demo));profiles=demo.profiles;weighs=demo.weighs.map(w=>({id:w.p+'_'+w.d,...w}));loaded=true;render();parse()}
+
+// gravações (uma pesagem por perfil por dia: gravar na mesma data substitui)
+const quem=()=>user?(user.displayName||user.email):'';
+function wDoc(p,d,k){return {p,d,kg:k,at:Date.now(),por:quem()}}
+async function saveMany(list){   // list: [{p,d,kg}]
+  if(demo){for(const x of list){demo.weighs=demo.weighs.filter(w=>!(w.p===x.p&&w.d===x.d));demo.weighs.push(wDoc(x.p,x.d,x.kg))}setDemo();return}
+  for(let i=0;i<list.length;i+=400){const b=fb.writeBatch(fbDb);
+    for(const x of list.slice(i,i+400)) b.set(fb.doc(fbDb,'pesagens',x.p+'_'+x.d),wDoc(x.p,x.d,x.kg));
+    b.commit().catch(fbErr)}
 }
-function applyOpAll(){let d=base||emptyData();for(const op of pending)d=applyOp(d,op);return d}
-function dispatch(op){pending.push({...op,at:Date.now()});persist();recompute();clearTimeout(syncT);syncT=setTimeout(()=>sync(),400)}
-async function saveW(p,d,k){dispatch({t:'w',p,d,kg:k})}
-async function delW(id){const w=weighs.find(x=>x.id===id);if(w)dispatch({t:'del',p:w.p,d:w.d})}
-async function saveP(p){dispatch({t:'prof',id:p.id,name:p.name,goal:p.goal||null})}
+async function saveW(p,d,k){return saveMany([{p,d,kg:k}])}
+async function delW(id){
+  if(demo){demo.weighs=demo.weighs.filter(w=>w.p+'_'+w.d!==id);setDemo();return}
+  fb.deleteDoc(fb.doc(fbDb,'pesagens',id)).catch(fbErr);
+}
+async function saveP(p){
+  const o={name:p.name,order:p.order??profiles.length,...(p.goal?{goal:p.goal}:{}),...(p.email?{email:p.email}:{})};
+  if(demo){const i=demo.profiles.findIndex(x=>x.id===p.id);if(i>=0)demo.profiles[i]={id:p.id,...o};else demo.profiles.push({id:p.id,...o});setDemo();return}
+  fb.setDoc(fb.doc(fbDb,'perfis',p.id),o).catch(fbErr);
+}
 const fail=e=>{console.error(e);flash('Não foi possível salvar. Tente de novo.')};
 
 // ---- events
@@ -370,8 +400,8 @@ $('#list').addEventListener('click',async e=>{const b=e.target.closest('[data-e]
   const ok=await ask('Editar '+br(w.d),`<label for="eKg">Peso (kg)</label><input id="eKg" inputmode="decimal" value="${esc(kg(w.kg))}"><label style="margin-top:12px"><input type="checkbox" id="eDel" style="width:auto;min-height:0;margin-right:8px">Apagar esta pesagem</label>`,'Salvar');
   if(!ok)return; try{ if($('#eDel').checked) await delW(w.id); else{const v=num($('#eKg').value);if(!v){flash('Peso inválido.');return}await saveW(w.p,w.d,v)} render()}catch(er){fail(er)}});
 $('#bRen').addEventListener('click',async()=>{const P=prof();if(!P)return;
-  const ok=await ask('Renomear perfil',`<label for="nName">Nome</label><input id="nName" maxlength="30" value="${esc(P.name)}">`,'Salvar');
-  const n=$('#nName').value.trim(); if(ok&&n) try{await saveP({...P,name:n});render()}catch(er){fail(er)}});
+  const ok=await ask('Editar perfil',`<label for="nName">Nome</label><input id="nName" maxlength="30" value="${esc(P.name)}"><label for="nMail" style="margin-top:12px">Conta Google de quem usa este perfil (opcional)</label><input id="nMail" type="email" autocapitalize="off" value="${esc(P.email||'')}"><p class="note">Com a conta preenchida, o app já abre neste perfil para essa pessoa.</p>`,'Salvar');
+  const n=$('#nName').value.trim(), em=$('#nMail').value.trim(); if(ok&&n) try{await saveP({...P,name:n,email:em||null});render()}catch(er){fail(er)}});
 $('#bNew').addEventListener('click',async()=>{
   const ok=await ask('Novo perfil',`<label for="nName">Nome</label><input id="nName" maxlength="30">`,'Criar');
   const n=$('#nName').value.trim(); if(!ok||!n)return;
@@ -408,32 +438,73 @@ function parse(){
 }
 $('#iPaste').addEventListener('input',parse);
 $('#bImp').addEventListener('click',async()=>{if(!cur||!parsed.length)return;$('#bImp').disabled=true;
-  try{for(const p of parsed) await saveW(cur,p.d,p.kg); flash(parsed.length+' pesagens importadas.');$('#iPaste').value='';parse();render()}catch(er){fail(er);$('#bImp').disabled=false}});
+  try{await saveMany(parsed.map(p=>({p:cur,d:p.d,kg:p.kg}))); flash(parsed.length+' pesagens importadas.');$('#iPaste').value='';parse();render()}catch(er){fail(er);$('#bImp').disabled=false}});
 
-// ---- conexão
+// ---- login e início
 function banner(t){const b=$('#banner');b.textContent=t;b.style.display=t?'block':'none'}
-function demoData(){const d={version:1,profiles:[{id:'eu',name:'Eu',goal:70},{id:'ela',name:'Ela'}],weighs:[]};
+function demoData(){const d={profiles:[{id:'eu',name:'Eu',goal:70,order:0},{id:'ela',name:'Ela',order:1}],weighs:[]};
   const t=new Date();let v=72.4;for(let i=40;i>=0;i--){const x=new Date(t.getFullYear(),t.getMonth(),t.getDate()-i*7);v+=(Math.sin(i*1.7)*.4-.06);
   d.weighs.push({p:'eu',d:x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate()),kg:Math.round(v*20)/20})}return d}
-function start(){document.body.classList.remove('setup');recompute();loaded=!!base;render();parse();sync()}
-$('#fSetup').addEventListener('submit',async e=>{e.preventDefault();
-  const c={owner:$('#sOwner').value.trim(),repo:$('#sRepo').value.trim(),token:$('#sTok').value.trim()};
-  $('#setupMsg').textContent='Conectando…';
-  try{const r=await loadRemote(c);cfg=c;base=r.data;sha=r.sha;localSet('cfg',JSON.stringify(cfg));persist();$('#setupMsg').textContent='';start()}
-  catch(er){$('#setupMsg').textContent='Não consegui acessar: confira o usuário, o repositório e o token.'}});
-$('#bDemo').addEventListener('click',()=>{cfg={demo:true};base=demoData();pending=[];localSet('cfg',JSON.stringify(cfg));persist();start();banner('Modo demonstração: dados de exemplo, salvos só neste aparelho.')});
-$('#bSync').addEventListener('click',()=>sync(true));
-$('#bTok').addEventListener('click',async()=>{if(cfg?.demo){flash('No modo demonstração não há token.');return}
-  const ok=await ask('Trocar token',`<label for="nTok">Novo token (fine-grained)</label><input id="nTok" type="password" placeholder="github_pat_..." autocapitalize="off"><p class="note">As pesagens pendentes neste aparelho são mantidas e enviadas com o novo token.</p>`,'Salvar');
-  const t=$('#nTok').value.trim(); if(ok&&t){cfg={...cfg,token:t};localSet('cfg',JSON.stringify(cfg));banner('');sync(true)}});
+function showLogin(msg){document.body.classList.add('setup');$('#setupMsg').textContent=msg||''}
+function showApp(){document.body.classList.remove('setup');render();parse()}
+$('#bLogin').addEventListener('click',async()=>{
+  if(!fbConfigured()){$('#setupMsg').textContent='O Firebase deste app ainda não foi configurado. Use o modo demonstração por enquanto.';return}
+  $('#setupMsg').textContent='Entrando…';
+  try{await signIn()}catch(e){console.error(e);$('#setupMsg').textContent=e.message==='cancelado'?'':'Não consegui entrar: '+(e.message||e)}});
+$('#bDemo').addEventListener('click',()=>{demo=demoData();setDemo();showApp();setSync('· demonstração');banner('Modo demonstração: dados de exemplo, salvos só neste aparelho. Use “Sair” para voltar ao login.')});
 $('#bOut').addEventListener('click',async()=>{
-  const ok=await ask('Desconectar',`<p>${pending.length?`<b>${pending.length} alteração(ões) ainda não subiram para o GitHub e serão perdidas.</b> `:''}Este aparelho esquece o token. Os dados no GitHub continuam lá.</p>`,'Desconectar');
-  if(ok){try{for(const k of Object.keys(localStorage))if(k.startsWith('peso_'))localStorage.removeItem(k)}catch(e){}location.reload()}});
-$('#bBak').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(applyOpAll(),null,1)],{type:'application/json'}));a.download='pesagens-'+todayStr()+'.json';a.click()});
-window.addEventListener('online',()=>sync());
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cfg)sync()});
-if(cfg) start(); else document.body.classList.add('setup');
-if('serviceWorker' in navigator&&location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+  const ok=await ask('Sair',`<p>${demo?'Sair do modo demonstração? Os dados de exemplo são apagados.':'Sair da conta '+esc(user?.email||'')+' neste aparelho? As pesagens continuam salvas no Firebase.'}</p>`,'Sair');
+  if(!ok)return;
+  if(demo){demo=null;try{localStorage.removeItem('peso_demo')}catch(e){};location.reload();return}
+  stop();try{await fb.signOut(fbAuth)}catch(e){};location.reload()});
+// backup: um arquivo JSON {profiles, weighs}; também aceita o data.json antigo do repositório peso-dados
+function backupObj(){return {app:'peso',version:2,exportedAt:new Date().toISOString(),profiles:profiles.map(({id,name,goal,order,email})=>({id,name,goal,order,email})),weighs:weighs.map(({p,d,kg,at})=>({p,d,kg,at}))}}
+$('#bBak').addEventListener('click',()=>{const name='pesagens-'+todayStr()+'.json', t=JSON.stringify(backupObj(),null,1);
+  if(isAndroidApp&&typeof Android.saveFile==='function'){window.onFileSaved=ok=>{if(ok!==null)flash(ok?'Backup salvo.':'Não consegui salvar o backup.')};Android.saveFile(name,t);return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download=name;a.click()});
+$('#bRest').addEventListener('click',()=>$('#fRest').click());
+$('#fRest').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  let d;try{d=JSON.parse(await f.text())}catch(er){flash('Arquivo inválido.');return}
+  const ps=(d.profiles||[]).filter(p=>p&&p.id&&p.name), ws=(d.weighs||[]).filter(w=>w&&w.p&&/^\d{4}-\d\d-\d\d$/.test(w.d)&&+w.kg>0);
+  if(!ws.length&&!ps.length){flash('Nenhuma pesagem no arquivo.');return}
+  const ok=await ask('Importar backup',`<p>${ps.length} perfil(is) e ${ws.length} pesagem(ns). Os registros do arquivo são adicionados ou atualizados; nada é apagado.</p>`,'Importar');
+  if(!ok)return;
+  for(const p of ps){const old=profiles.find(x=>x.id===p.id);await saveP({...p,...(old?{order:old.order}:{order:p.order??profiles.length})})}
+  await saveMany(ws.map(w=>({p:w.p,d:w.d,kg:+w.kg})));flash(ws.length+' pesagens importadas.')});
+
+// atualização do app Android pelas Releases (repositório público, não precisa de token)
+const verNum=v=>+((String(v).match(/(\d+)\s*$/)||[0,0])[1]);
+let updInfo=null;
+async function checkUpdate(){
+  if(!isAndroidApp||typeof Android.version!=='function') return;
+  try{const r=await fetch('https://api.github.com/repos/marcelom1/peso-app/releases/latest',{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
+    if(!r.ok)return; const j=await r.json(), a=(j.assets||[]).find(x=>x.name.endsWith('.apk'));
+    updInfo=a&&verNum(j.tag_name)>verNum(Android.version())?{ver:j.tag_name,url:a.url}:null;
+    $('#upd').style.display=updInfo?'block':'none'; if(updInfo)$('#updV').textContent='('+updInfo.ver+')';
+  }catch(e){}
+}
+$('#bUpd').addEventListener('click',()=>{if(!updInfo)return;
+  if(!Android.canInstall()){$('#updMsg').textContent='Primeiro ative “Permitir desta fonte” para o Pesagem na tela que vai abrir. Depois volte e toque em Atualizar de novo.';Android.openInstallPermission();return}
+  $('#updMsg').textContent='Baixando… 0%';Android.installUpdate(updInfo.url,'')});
+window.onUpdateProgress=p=>{$('#updMsg').textContent=p<100?`Baixando… ${p}%`:'Baixado! Na tela do Android, toque em “Atualizar” (ou “Instalar”).'};
+window.onUpdateError=m=>{$('#updMsg').textContent='Não consegui baixar ('+m+'). Tente de novo com internet.'};
+window.onAndroidResume=()=>{checkUpdate();if(!document.body.classList.contains('setup'))render()};
+window.onAndroidBack=()=>{const d=$('#dlg');if(d.open){d.close('no');return true}return false};
+
+(async()=>{
+  if(demo){setDemo();showApp();setSync('· demonstração');banner('Modo demonstração: dados de exemplo, salvos só neste aparelho. Use “Sair” para voltar ao login.');}
+  else if(!fbConfigured()) showLogin();
+  else{
+    try{await fbInit()}catch(e){console.error(e);showLogin('Não consegui carregar o Firebase. Confira a internet.');}
+    if(fb) fb.onAuthStateChanged(fbAuth,u=>{user=u;
+      if(u){$('#who').textContent='Conectado como '+u.email;showApp();listen()} else {stop();showLogin()}});
+  }
+  try{window.Android&&typeof Android.ready==='function'&&Android.ready()}catch(e){}
+  setTimeout(checkUpdate,1500);
+})();
+// "Reparar app" (Android) abre com ?repair=1: apaga a cópia guardada das telas e recarrega
+if(/[?&]repair=1/.test(location.search)&&navigator.serviceWorker){navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))).then(()=>caches.keys()).then(ks=>Promise.all(ks.map(k=>caches.delete(k)))).finally(()=>location.replace(location.pathname))}
+else if('serviceWorker' in navigator&&location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
 </body>

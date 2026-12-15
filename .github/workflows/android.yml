@@ -1,0 +1,47 @@
+name: Gerar APK Android
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Chave de assinatura (Secrets)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Cadastre os Secrets ANDROID_KEYSTORE_B64 e ANDROID_KEYSTORE_PASSWORD (veja o README) e rode de novo."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/peso.keystore"
+      - name: Compilar
+        working-directory: android
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/peso.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
+      - name: Publicar release com o APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V="1.0.${{ github.run_number }}"
+          cp android/app/build/outputs/apk/release/app-release.apk Pesagem.apk
+          gh release create "v$V" Pesagem.apk \
+            --title "Pesagem Android $V" \
+            --notes "Baixe o Pesagem.apk abaixo e instale no celular." --latest

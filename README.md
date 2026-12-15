@@ -1,48 +1,53 @@
 # Diário de pesagem
 
-Um app para registrar a pesagem semanal da academia, para você e para a sua namorada. O app fica no **GitHub Pages** e os dados num **repositório privado** (`peso-dados`). Não precisa de servidor nem de mensalidade.
+App para registrar a pesagem semanal da academia, para você e para a sua namorada.
+Mesmo esquema dos apps de finanças e de ordens de serviço: as telas ficam no **GitHub Pages**,
+os dados no **Firebase (Firestore)** com login Google, e há um **app Android nativo** que se atualiza sozinho.
+Não precisa de servidor nem de mensalidade.
 
 ## O que ele faz
 
-- **Perfis**: um para cada pessoa, em abas. Cada celular lembra o último perfil usado.
+- **Perfis**: um para cada pessoa, em abas. Com a conta Google preenchida no perfil, o app já abre no perfil de quem entrou.
 - **Painel**: peso atual, diferença para a pesagem anterior, variação no período, média das últimas 4, menor/maior e quanto falta para a meta.
-- **Gráfico** com cada pesagem e uma linha de **tendência** (média das últimas 4), que suaviza a oscilação semanal. Períodos de 3 meses, 6 meses, 1 ano ou tudo.
+- **Gráfico** com cada pesagem e a linha de **tendência** (média das últimas 4). Períodos de 3 meses, 6 meses, 1 ano ou tudo.
 - **Nova pesagem**: data de hoje já preenchida; é só digitar o peso (ex.: `65,40`).
 - **Importar do bloco de notas**: cole as linhas como você anota (`09/01/2026 - peso 67,90`). O app corrige erros comuns (ano digitado errado, espaço no lugar da vírgula) e avisa pesagens muito diferentes das vizinhas.
 - **Histórico** com edição, e **Copiar como texto** no mesmo formato do bloco de notas.
-- **Funciona offline**: pesagens sem internet ficam na fila e sobem quando a conexão voltar.
-- Cada alteração vira um **commit** no `peso-dados`: histórico completo e backup.
+- **Tempo real e offline**: o que um registra aparece na hora no celular do outro; sem internet, o Firestore guarda e envia depois.
+- **Backup**: "Baixar backup" salva um arquivo JSON; "Importar backup" adiciona ou atualiza, sem apagar nada (aceita também o `data.json` antigo do repositório `peso-dados`).
 
-## Como instalar (uma vez só)
+## Onde ficam os dados
 
-### 1. Repositório dos dados (PRIVADO)
-`peso-dados`, visibilidade **Private**. O app cria o `data.json` sozinho no primeiro uso, se ele não existir.
+- **Firebase**, projeto `peso-dados`: `perfis/<id>` e `pesagens/<perfil>_<AAAA-MM-DD>` (uma pesagem por perfil por dia).
+- Só as contas Google listadas nas **regras do Firestore** (no console do Firebase, fora deste repositório) leem ou gravam.
+- Os valores de `FIREBASE_CONFIG` no `index.html` não são secretos: quem protege os dados são as regras.
+- O repositório `peso-dados` (GitHub) foi usado só no começo: guarda a cópia do dia da migração e a chave do APK.
 
-### 2. Repositório do app (público, só o código)
-1. `peso-app`, visibilidade **Public**, com todos os arquivos desta pasta.
-2. **Settings → Pages → Source: Deploy from a branch**, branch `main`, pasta `/ (root)`, **Save**.
-3. Em 1 ou 2 minutos o app estará em **https://marcelom1.github.io/peso-app/**.
+## Configurar o Firebase (uma vez)
 
-### 3. Tokens de acesso (um por celular)
-1. **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
-2. Nome: `peso-celular-eu`. Expiration: até 1 ano.
-3. **Repository access → Only select repositories** → `peso-dados`.
-4. **Permissions → Repository permissions → Contents: Read and write**.
-5. Gere e copie o token (começa com `github_pat_`).
-6. Repita para `peso-celular-ela`. Se um celular for perdido, você revoga só aquele token.
+1. Em <https://console.firebase.google.com> crie o projeto **`peso-dados`** (o Google Analytics pode ficar desligado).
+2. **Authentication → Começar → Google → Ativar.** Em *Configurações → Domínios autorizados*, adicione `marcelom1.github.io`.
+   Abra de novo o provedor Google e copie o **ID do cliente da Web** (em *Configuração do SDK da Web*): ele vai em `GOOGLE_WEB_CLIENT_ID`.
+3. **Firestore Database → Criar banco de dados** (local `southamerica-east1`, modo produção). Na aba **Regras**, cole as regras com os e-mails autorizados e publique.
+4. **Configurações do projeto → Seus apps**:
+   - **Web (`</>`)**: registre e copie o `firebaseConfig` para `FIREBASE_CONFIG` no `index.html`.
+   - **Android**: pacote `br.marcelo.peso` e a impressão digital **SHA-1** da chave do APK (está no `peso-dados`, em `chave-android/`). Sem isso o login com Google no app Android não funciona.
 
-> Sua namorada não precisa de conta no GitHub: o celular dela usa um token criado na sua conta.
+## App Android
 
-### 4. No celular
-1. Abra o endereço do app.
-2. Instale na tela inicial:
-   - **iPhone (Safari):** Compartilhar → **Adicionar à Tela de Início**.
-   - **Android (Chrome):** menu ⋮ → **Instalar app**.
-3. Preencha o usuário do GitHub, `peso-dados` e o token, e toque em **Conectar**.
+A pasta `android/` tem o app: abre as telas do GitHub Pages, faz o login com Google pela janela nativa e oferece as atualizações sozinho.
+Cada alteração nela gera um APK novo em **Releases** deste repositório (GitHub Actions).
+A chave de assinatura fica nos Secrets do repositório (`ANDROID_KEYSTORE_B64` e `ANDROID_KEYSTORE_PASSWORD`), nunca no código.
 
-Para só conhecer o app, use **"Só testar (modo demonstração)"**: dados de exemplo salvos só no aparelho.
+## Publicar (GitHub Pages)
 
-## Segurança
-- Os dados ficam no repositório **privado**. Este repositório público não tem nenhum dado.
-- O token fica salvo só no celular e só tem acesso ao `peso-dados`.
-- **Baixar backup** (no fim da página) gera uma cópia completa em JSON.
+**Settings → Pages → Deploy from a branch**, branch `main`, pasta `/ (root)`. O app fica em <https://marcelom1.github.io/peso-app/>.
+
+## Estrutura
+
+```
+index.html          o app inteiro (telas, gráfico, Firebase)
+vendor/firebase.js  Firebase empacotado (o mesmo dos apps de finanças e de ordens de serviço)
+sw.js               funcionamento offline (aumente a versão do cache ao publicar mudanças)
+android/            app Android
+```
