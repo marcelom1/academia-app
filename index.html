@@ -40,10 +40,11 @@ label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
 .empty{padding:40px 16px;text-align:center;color:var(--mut)}
 /* barra de cima */
 .bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0 10px;border-bottom:1px solid transparent}
-.bar .wrap{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.bar .wrap{display:flex;align-items:center;gap:10px 12px;justify-content:space-between;flex-wrap:wrap}
 #sync{font-size:13px;color:var(--mut);font-weight:400;white-space:nowrap}
-.seg{display:inline-flex;background:var(--card);border-radius:12px;padding:3px;gap:2px;overflow-x:auto}
-.seg button{border:0;background:transparent;min-height:36px;padding:0 14px;border-radius:9px;font-size:15px;white-space:nowrap;color:var(--mut)}
+.seg{display:inline-flex;background:var(--card);border-radius:12px;padding:3px;gap:2px;overflow-x:auto;max-width:100%;scrollbar-width:none}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:none;border:0;background:transparent;min-height:36px;padding:0 14px;border-radius:9px;font-size:15px;white-space:nowrap;color:var(--mut)}
 .seg button.on{background:var(--ink);color:var(--bg)}
 body.duo .bar .seg{visibility:hidden}
 /* telas */
@@ -194,7 +195,7 @@ body.setup #setup{display:block}body.setup .app{display:none}
       <p class="note">Com a conta preenchida, o app abre neste perfil para essa pessoa e o widget mostra o peso dela.</p></div>
     <button class="pri" type="submit">Salvar perfil</button>
   </form>
-  <div class="set" style="margin-top:8px"><button type="button" class="lnk" id="bNew">Adicionar outra pessoa</button></div>
+  <div class="set" style="margin-top:8px"><button type="button" class="lnk" id="bNew">Adicionar outra pessoa</button><button type="button" class="lnk red" id="bDelP">Apagar perfil</button></div>
 
   <div id="hcBox" hidden>
     <h3>Samsung Health</h3>
@@ -362,6 +363,7 @@ function renderList(){
 }
 function renderProfile(){
   const P=prof(); $('#fProf').style.display=P?'':'none'; $('#hProf').textContent=P?'Perfil de '+P.name:'Perfil';
+  $('#bDelP').style.display=P?'':'none'; if(P)$('#bDelP').textContent='Apagar perfil de '+P.name;
   if(P&&document.activeElement?.closest('#fProf')==null){$('#pName').value=P.name;$('#pGoal').value=P.goal?kg(P.goal):'';$('#pAlt').value=P.alt?cmFmt(P.alt):'';$('#pMail').value=P.email||''}
 }
 
@@ -654,6 +656,12 @@ async function delW(id){
   if(demo){demo.weighs=demo.weighs.filter(w=>w.p+'_'+w.d!==id);setDemo();return}
   fb.deleteDoc(fb.doc(fbDb,'pesagens',id)).catch(fbErr);
 }
+async function delP(id){   // apaga o perfil e todas as pesagens dele
+  if(demo){demo.profiles=demo.profiles.filter(p=>p.id!==id);demo.weighs=demo.weighs.filter(w=>w.p!==id);setDemo();return}
+  const ids=weighs.filter(w=>w.p===id).map(w=>w.id);
+  for(let i=0;i<ids.length;i+=400){const b=fb.writeBatch(fbDb);for(const x of ids.slice(i,i+400))b.delete(fb.doc(fbDb,'pesagens',x));await b.commit()}
+  await fb.deleteDoc(fb.doc(fbDb,'perfis',id));
+}
 async function saveP(p){
   const o={name:p.name,order:p.order??profiles.length,...(p.goal?{goal:p.goal}:{}),...(p.alt?{alt:p.alt}:{}),...(p.email?{email:p.email}:{})};
   if(demo){const i=demo.profiles.findIndex(x=>x.id===p.id);if(i>=0)demo.profiles[i]={id:p.id,...o};else demo.profiles.push({id:p.id,...o});setDemo();return}
@@ -699,6 +707,13 @@ $('#bNew').addEventListener('click',async()=>{
   const ok=await ask('Adicionar pessoa',`<label for="nName">Nome</label><input id="nName" maxlength="30">`,'Criar');
   const n=$('#nName').value.trim(); if(!ok||!n)return;
   const id='p'+Date.now().toString(36); try{await saveP({id,name:n,order:profiles.length});cur=id;localSet('pid',id);render();flash(n+' adicionado(a).')}catch(er){fail(er)}});
+$('#bDelP').addEventListener('click',async()=>{const P=prof();if(!P)return;
+  const n=weighs.filter(w=>w.p===P.id).length;
+  const ok=await ask('Apagar perfil',n?`<p>Apagar o perfil <b>${esc(P.name)}</b> e as <b>${n} pesagens</b> dele? Isso não tem volta (a não ser por um backup).</p><label for="nConf">Para confirmar, digite o nome: ${esc(P.name)}</label><input id="nConf" autocomplete="off">`
+    :`<p>Apagar o perfil <b>${esc(P.name)}</b>? Ele não tem nenhuma pesagem.</p>`,'Apagar');
+  if(!ok)return;
+  if(n&&$('#nConf').value.trim().toLowerCase()!==P.name.trim().toLowerCase()){flash('O nome não confere. Nada foi apagado.');return}
+  try{await delP(P.id);cur=profiles.find(p=>p.id!==P.id)?.id||null;localSet('pid',cur||'');render();flash('Perfil '+P.name+' apagado.')}catch(er){fail(er)}});
 $('#bImpOpen').addEventListener('click',()=>{parse();$('#dImp').showModal()});
 $('#bCopy').addEventListener('click',async()=>{const t=mine().map(w=>br(w.d)+' -'+(w.kg!=null?' peso '+kg(w.kg):'')+(w.cintura!=null?' cintura '+cmFmt(w.cintura):'')+(w.obs?' ('+w.obs+')':'')).join('\n');
   try{await navigator.clipboard.writeText(t);flash('Histórico copiado.')}catch(e){await ask('Copie o texto',`<textarea readonly style="min-height:240px">${esc(t)}</textarea>`)}});
