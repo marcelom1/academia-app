@@ -60,7 +60,7 @@ svg text{font:13px Geist,system-ui,sans-serif;fill:var(--mut)}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 td,th{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:left}
 th{font-size:14px;font-weight:500;color:var(--mut);position:sticky;top:0;background:var(--card)}
-td.n{text-align:right}th.n{text-align:right}
+td.n{text-align:right;white-space:nowrap}th.n{text-align:right}
 td.a{text-align:right;white-space:nowrap}
 .bar{height:8px;border-radius:4px;background:var(--rule);position:relative;min-width:60px}
 .bar i{position:absolute;top:0;bottom:0;left:0;background:var(--ink);border-radius:4px}
@@ -117,8 +117,10 @@ body.setup #setup{display:block}body.setup .app{display:none}
     <h2>Nova pesagem</h2>
     <form id="fAdd" class="add">
       <div><label for="iDate">Data</label><input type="date" id="iDate" required></div>
-      <div><label for="iKg">Peso (kg)</label><input id="iKg" inputmode="decimal" placeholder="65,40" required autocomplete="off"></div>
-      <button class="pri" type="submit">Salvar pesagem</button>
+      <div><label for="iKg">Peso (kg)</label><input id="iKg" inputmode="decimal" placeholder="65,40" autocomplete="off"></div>
+      <div><label for="iCm">Cintura (cm, opcional)</label><input id="iCm" inputmode="decimal" placeholder="94" autocomplete="off"></div>
+      <div></div>
+      <button class="pri" type="submit">Salvar</button>
     </form>
     <p class="note" id="addMsg"></p>
     <h2 style="margin-top:24px">Meta</h2>
@@ -134,7 +136,7 @@ body.setup #setup{display:block}body.setup .app{display:none}
 
     <details id="imp">
       <summary>Importar do bloco de notas</summary>
-      <p class="note" style="margin-top:0">Cole as linhas como você anota (ex.: 09/01/2026 - peso 67,90). As datas que já existem são atualizadas.</p>
+      <p class="note" style="margin-top:0">Cole as linhas como você anota (ex.: 09/01/2026 - peso 67,90 cintura 94). Entende também a hora e observações entre parênteses. As datas que já existem são atualizadas.</p>
       <label for="iPaste">Texto colado</label>
       <textarea id="iPaste" placeholder="09/01/2026 - peso 67,90&#10;16/01/2026 - peso 67,00"></textarea>
       <div id="prev"></div>
@@ -190,7 +192,9 @@ function localSet(k,v){try{localStorage.setItem('peso_'+k,v)}catch(e){}}
 
 const RANGES=[['3m','3 meses',91],['6m','6 meses',183],['1a','1 ano',366],['tudo','Tudo',1e6]];
 
-function mine(){return weighs.filter(w=>w.p===cur).sort((a,b)=>a.d<b.d?-1:1)}
+function mine(){return weighs.filter(w=>w.p===cur).sort((a,b)=>a.d<b.d?-1:1)}   // todos os registros (peso e/ou cintura)
+function kgs(){return mine().filter(w=>w.kg!=null)}                                  // só os que têm peso
+const cmFmt=n=>n==null?'':String(n).replace('.',',');
 function prof(){return profiles.find(p=>p.id===cur)}
 
 function render(){
@@ -198,7 +202,7 @@ function render(){
   $('#tabs').innerHTML=profiles.map(p=>`<button type="button" data-p="${esc(p.id)}" class="${p.id===cur?'on':''}">${esc(p.name)}</button>`).join('');
   $('#range').innerHTML=RANGES.map(r=>`<button type="button" class="sm ${r[0]===range?'on':''}" data-r="${r[0]}">${r[1]}</button>`).join('');
   const P=prof(); $('#iGoal').value=P&&P.goal?kg(P.goal):'';
-  const all=mine();
+  const all=kgs(), recs=mine();
   if(!all.length){
     $('#cur').innerHTML='–<small>kg</small>';
     $('#curSub').textContent=loaded?'Nenhuma pesagem ainda. Registre a primeira ao lado ou importe do bloco de notas.':'Carregando…';
@@ -210,6 +214,8 @@ function render(){
   const ago=Math.round((toDate(todayStr())-toDate(last.d))/DAY);
   let sub=`Em ${br(last.d)}`+(ago===0?' (hoje)':ago===1?' (ontem)':` (há ${ago} dias)`);
   if(prev){const d=last.kg-prev.kg;sub+=` · <span class="delta ${d>0?'up':d<0?'dn':''}">${sg(d)} kg</span> desde a anterior`}
+  const lw=recs.filter(w=>w.cintura!=null).pop();
+  if(lw) sub+=`<br>Cintura ${esc(cmFmt(lw.cintura))} cm em ${br(lw.d)}`;
   $('#curSub').innerHTML=sub;
   const days=RANGES.find(r=>r[0]===range)[2];
   const from=toDate(last.d).getTime()-days*DAY;
@@ -225,12 +231,12 @@ function render(){
     goal?[`${sg(last.kg-goal)}`,`até a meta de ${esc(kg(goal))} kg`]:[String(all.length),'pesagens registradas']
   ];
   $('#stats').innerHTML=items.map(i=>`<div><b>${i[0]}</b><span>${i[1]}</span></div>`).join('');
-  // list
-  const lmn=Math.min(...all.map(w=>w.kg)), lmx=Math.max(...all.map(w=>w.kg)), sp=Math.max(lmx-lmn,.5);
-  const rows=all.slice().reverse().map((w,i,arr)=>{
-    const nx=arr[i+1]; const d=nx?w.kg-nx.kg:null;
-    return `<tr><td>${br(w.d)}</td><td class="n"><b>${kg(w.kg)}</b></td><td class="n ${d>0?'up':d<0?'dn':''}">${d==null?'':sg(d)}</td><td><div class="bar"><i style="width:${(8+92*(w.kg-lmn)/sp).toFixed(1)}%"></i></div></td><td class="a"><button type="button" class="sm ghost" data-e="${esc(w.id)}" aria-label="Editar ${br(w.d)}">Editar</button></td></tr>`}).join('');
-  $('#list').innerHTML=`<table><thead><tr><th>Data</th><th class="n">Peso</th><th class="n">Dif.</th><th></th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+  // list: todos os registros, do mais novo para o mais antigo; a diferença é contra a pesagem anterior
+  const rows=recs.slice().reverse().map(w=>{
+    const i=all.indexOf(w), d=w.kg!=null&&i>0?w.kg-all[i-1].kg:null;
+    const t=[w.hora,w.obs].filter(Boolean).map(esc).join(' · ');
+    return `<tr><td>${br(w.d)}${t?`<div class="note" style="margin:0">${t}</div>`:''}</td><td class="n"><b>${w.kg!=null?kg(w.kg):'–'}</b></td><td class="n ${d>0?'up':d<0?'dn':''}">${d==null?'':sg(d)}</td><td class="n">${w.cintura!=null?esc(cmFmt(w.cintura))+' cm':''}</td><td class="a"><button type="button" class="sm ghost" data-e="${esc(w.id)}" aria-label="Editar ${br(w.d)}">Editar</button></td></tr>`}).join('');
+  $('#list').innerHTML=`<table><thead><tr><th>Data</th><th class="n">Peso</th><th class="n">Dif.</th><th class="n">Cintura</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
   draw();
 }
 
@@ -238,7 +244,7 @@ function render(){
 let pts=[];
 function draw(){
   const svg=$('#ch'), W=svg.clientWidth, H=svg.clientHeight; if(!W) return;
-  const all=mine(); const P=prof();
+  const all=kgs(); const P=prof();
   if(!all.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Sem dados</text>`;pts=[];return}
   const days=RANGES.find(r=>r[0]===range)[2];
   const t1=toDate(all[all.length-1].d).getTime(), t0=Math.max(toDate(all[0].d).getTime(),t1-days*DAY);
@@ -292,7 +298,7 @@ function ask(title,body,okText='OK'){
 function flash(t){$('#addMsg').textContent=t;clearTimeout(flash.t);flash.t=setTimeout(()=>$('#addMsg').textContent='',4000)}
 
 // ---- dados: Firebase (Firestore), igual aos apps de finanças e de ordens de serviço.
-// perfis/<id> {name, goal, order, email}  ·  pesagens/<perfil>_<AAAA-MM-DD> {p, d, kg, at, por}
+// perfis/<id> {name, goal, order, email}  ·  pesagens/<perfil>_<AAAA-MM-DD> {p, d, kg?, cintura?, hora?, obs?, at, por}
 // Sem internet o próprio Firestore guarda as gravações e envia quando a conexão voltar.
 // O modo demonstração não usa o Firebase: os dados ficam só neste aparelho.
 const FIREBASE_CONFIG = {
@@ -366,14 +372,18 @@ function setDemo(){localSet('demo',JSON.stringify(demo));profiles=demo.profiles;
 
 // gravações (uma pesagem por perfil por dia: gravar na mesma data substitui)
 const quem=()=>user?(user.displayName||user.email):'';
-function wDoc(p,d,k){return {p,d,kg:k,at:Date.now(),por:quem()}}
-async function saveMany(list){   // list: [{p,d,kg}]
-  if(demo){for(const x of list){demo.weighs=demo.weighs.filter(w=>!(w.p===x.p&&w.d===x.d));demo.weighs.push(wDoc(x.p,x.d,x.kg))}setDemo();return}
-  for(let i=0;i<list.length;i+=400){const b=fb.writeBatch(fbDb);
-    for(const x of list.slice(i,i+400)) b.set(fb.doc(fbDb,'pesagens',x.p+'_'+x.d),wDoc(x.p,x.d,x.kg));
+// um registro por perfil por dia: {p, d, kg?, cintura?, hora?, obs?, at, por}
+function wDoc(x){const o={p:x.p,d:x.d,at:Date.now(),por:quem()};for(const k of ['kg','cintura','hora','obs'])if(x[k]!=null&&x[k]!=='')o[k]=x[k];return o}
+// junta com o que já existe na data (o que vier vazio mantém o valor antigo); replace=true troca tudo
+function merged(x,replace){const old=weighs.find(w=>w.p===x.p&&w.d===x.d);if(!old||replace)return wDoc(x);
+  const o={...old};delete o.id;for(const k of ['kg','cintura','hora','obs'])if(x[k]!=null&&x[k]!=='')o[k]=x[k];return {...wDoc(o)}}
+async function saveMany(list,replace){   // list: [{p,d,kg?,cintura?,hora?,obs?}]
+  const docs=list.map(x=>merged(x,replace));
+  if(demo){for(const o of docs){demo.weighs=demo.weighs.filter(w=>!(w.p===o.p&&w.d===o.d));demo.weighs.push(o)}setDemo();return}
+  for(let i=0;i<docs.length;i+=400){const b=fb.writeBatch(fbDb);
+    for(const o of docs.slice(i,i+400)) b.set(fb.doc(fbDb,'pesagens',o.p+'_'+o.d),o);
     b.commit().catch(fbErr)}
 }
-async function saveW(p,d,k){return saveMany([{p,d,kg:k}])}
 async function delW(id){
   if(demo){demo.weighs=demo.weighs.filter(w=>w.p+'_'+w.d!==id);setDemo();return}
   fb.deleteDoc(fb.doc(fbDb,'pesagens',id)).catch(fbErr);
@@ -390,15 +400,21 @@ $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(
 $('#range').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;range=b.dataset.r;localSet('range',range);render()});
 $('#iDate').value=todayStr();
 $('#fAdd').addEventListener('submit',async e=>{e.preventDefault();if(!cur){flash('Crie um perfil primeiro (botão Novo perfil).');return}
-  const v=num($('#iKg').value), d=$('#iDate').value; if(!v){flash('Digite um peso válido, como 65,40.');return}
+  const rk=$('#iKg').value.trim(), rc=$('#iCm').value.trim(), d=$('#iDate').value;
+  const v=rk?num(rk):null, c=rc?cm(rc):null;
+  if(rk&&!v){flash('Digite um peso válido, como 65,40.');return} if(rc&&!c){flash('Digite a cintura em cm, como 94.');return}
+  if(!v&&!c){flash('Digite o peso, a cintura ou os dois.');return}
   const exists=weighs.some(w=>w.id===cur+'_'+d);
-  try{await saveW(cur,d,v);flash((exists?'Atualizado: ':'Salvo: ')+br(d)+' · '+kg(v)+' kg');$('#iKg').value='';render()}catch(er){fail(er)}});
+  try{await saveMany([{p:cur,d,kg:v,cintura:c}]);flash((exists?'Atualizado: ':'Salvo: ')+br(d)+(v?' · '+kg(v)+' kg':'')+(c?' · cintura '+cmFmt(c)+' cm':''));$('#iKg').value='';$('#iCm').value='';render()}catch(er){fail(er)}});
 $('#fGoal').addEventListener('submit',async e=>{e.preventDefault();const P=prof();if(!P)return;
   const raw=$('#iGoal').value.trim(), v=raw?num(raw):null; if(raw&&!v){flash('Meta inválida.');return}
   try{await saveP({...P,goal:v});render();flash(v?'Meta salva.':'Meta removida.')}catch(er){fail(er)}});
 $('#list').addEventListener('click',async e=>{const b=e.target.closest('[data-e]');if(!b)return;const w=weighs.find(x=>x.id===b.dataset.e);if(!w)return;
-  const ok=await ask('Editar '+br(w.d),`<label for="eKg">Peso (kg)</label><input id="eKg" inputmode="decimal" value="${esc(kg(w.kg))}"><label style="margin-top:12px"><input type="checkbox" id="eDel" style="width:auto;min-height:0;margin-right:8px">Apagar esta pesagem</label>`,'Salvar');
-  if(!ok)return; try{ if($('#eDel').checked) await delW(w.id); else{const v=num($('#eKg').value);if(!v){flash('Peso inválido.');return}await saveW(w.p,w.d,v)} render()}catch(er){fail(er)}});
+  const ok=await ask('Editar '+br(w.d),`<label for="eKg">Peso (kg)</label><input id="eKg" inputmode="decimal" value="${w.kg!=null?esc(kg(w.kg)):''}"><label for="eCm" style="margin-top:12px">Cintura (cm)</label><input id="eCm" inputmode="decimal" value="${esc(cmFmt(w.cintura))}"><label for="eObs" style="margin-top:12px">Observação</label><input id="eObs" maxlength="200" value="${esc(w.obs||'')}"><label style="margin-top:12px"><input type="checkbox" id="eDel" style="width:auto;min-height:0;margin-right:8px">Apagar este registro</label>`,'Salvar');
+  if(!ok)return; try{ if($('#eDel').checked) await delW(w.id); else{
+    const rk=$('#eKg').value.trim(), rc=$('#eCm').value.trim(), v=rk?num(rk):null, c=rc?cm(rc):null;
+    if((rk&&!v)||(rc&&!c)||(!v&&!c)){flash('Confira o peso e a cintura.');return}
+    await saveMany([{p:w.p,d:w.d,kg:v,cintura:c,hora:w.hora,obs:$('#eObs').value.trim()}],true)} render()}catch(er){fail(er)}});
 $('#bRen').addEventListener('click',async()=>{const P=prof();if(!P)return;
   const ok=await ask('Editar perfil',`<label for="nName">Nome</label><input id="nName" maxlength="30" value="${esc(P.name)}"><label for="nMail" style="margin-top:12px">Conta Google de quem usa este perfil (opcional)</label><input id="nMail" type="email" autocapitalize="off" value="${esc(P.email||'')}"><p class="note">Com a conta preenchida, o app já abre neste perfil para essa pessoa.</p>`,'Salvar');
   const n=$('#nName').value.trim(), em=$('#nMail').value.trim(); if(ok&&n) try{await saveP({...P,name:n,email:em||null});render()}catch(er){fail(er)}});
@@ -406,39 +422,52 @@ $('#bNew').addEventListener('click',async()=>{
   const ok=await ask('Novo perfil',`<label for="nName">Nome</label><input id="nName" maxlength="30">`,'Criar');
   const n=$('#nName').value.trim(); if(!ok||!n)return;
   const id='p'+Date.now().toString(36); try{await saveP({id,name:n,order:profiles.length});cur=id;localSet('pid',id);render()}catch(er){fail(er)}});
-$('#bCopy').addEventListener('click',async()=>{const t=mine().map(w=>br(w.d)+' - peso '+kg(w.kg)).join('\n');
+$('#bCopy').addEventListener('click',async()=>{const t=mine().map(w=>br(w.d)+' -'+(w.kg!=null?' peso '+kg(w.kg):'')+(w.cintura!=null?' cintura '+cmFmt(w.cintura):'')+(w.obs?' ('+w.obs+')':'')).join('\n');
   try{await navigator.clipboard.writeText(t);flash('Histórico copiado.')}catch(e){await ask('Copie o texto',`<textarea readonly style="min-height:240px">${esc(t)}</textarea>`)}});
 
-// ---- import parser
+// ---- import parser: entende "dd/mm/aaaa [hh:mm] - [97cm cintura] [peso 70,70] [cintura 95,5] (observação)"
+const cm=t=>{const v=parseFloat(String(t||'').trim().replace(',','.'));return isFinite(v)&&v>=40&&v<=200?Math.round(v*10)/10:null};
+function parseLine(s,lastY,thisY){
+  const m=s.match(/^\s*(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/); if(!m) return null;
+  let[,dd,mm,yy]=m, y=+yy, notes=[]; if(y<100)y+=2000;
+  if(y>thisY+1||y<2000){const fy=lastY||thisY;notes.push(`ano ${yy} corrigido para ${fy}`);y=fy}
+  if(+mm<1||+mm>12||+dd<1||+dd>31) return null;
+  let r=s.slice(m[0].length), hora=null, obs=[], cintura=null, k=null;
+  r=r.replace(/^\s*(\d{1,2})[:h](\d{2})\b/,(_,h,mi)=>{hora=pad(+h)+':'+mi;return ''});
+  r=r.replace(/\(([^)]*)\)/g,(_,t)=>{if(t.trim())obs.push(t.trim());return ' '});
+  r=r.replace(/(\d{2,3}(?:\s*[.,]\s*\d{1,2})?)\s*cm\b(\s*(de\s+)?cintura)?/i,(_,v)=>{cintura=cm(v.replace(/\s/g,''));return ' '});
+  if(cintura==null) r=r.replace(/cintura\s*:?\s*(\d{2,3}(?:[.,]\d{1,2})?)(\s*cm)?/i,(_,v)=>{cintura=cm(v);return ' '});
+  let pm=r.match(/peso\s*:?\s*(\d{2,3})(?:(\s*[,.]\s*|\s+)(\d{1,2}))?/i)||r.match(/(\d{2,3})(\s*[,.]\s*)(\d{1,2})/);
+  if(pm){const[,a,sep,b]=pm;k=num(a+(b?','+(b.length===1?b+'0':b):''));if(b&&!/[,.]/.test(sep))notes.push('espaço lido como vírgula')}
+  if(k==null&&cintura==null) return null;
+  return {d:y+'-'+pad(+mm)+'-'+pad(+dd),y,kg:k,cintura,hora,obs:obs.join('; ')||null,notes,src:s.trim()};
+}
+function parseText(text){
+  const out=[],bad=[],thisY=new Date().getFullYear(); let lastY=null, prevD=null;
+  for(const raw of text.split(/\r?\n/)){const s=raw.trim(); if(!s) continue;
+    const p=parseLine(s,lastY,thisY); if(!p){bad.push(s);continue}
+    if(prevD&&p.d<prevD) p.notes.push('data fora de ordem (antes da linha anterior)');
+    lastY=p.y; prevD=p.d; out.push(p)}
+  out.sort((x,z)=>x.d<z.d?-1:1);
+  const ws=out.filter(p=>p.kg!=null);
+  for(let i=1;i<ws.length-1;i++){const p=ws[i];if(Math.abs(p.kg-ws[i-1].kg)>1&&Math.abs(p.kg-ws[i+1].kg)>1)p.notes.push('peso muito diferente das vizinhas')}
+  const seen={};for(const p of out){if(seen[p.d])p.notes.push('data repetida: fica a última linha');seen[p.d]=1}
+  return {out,bad};
+}
 let parsed=[];
 function parse(){
-  const lines=$('#iPaste').value.split(/\r?\n/); parsed=[]; const bad=[]; const thisY=new Date().getFullYear();
-  let lastY=null;
-  for(const raw of lines){const s=raw.trim(); if(!s) continue;
-    const m=s.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})\D+?(\d{2,3})(?:(\s*[,.]\s*|\s+)(\d{1,2}))?\s*(?:kg)?\s*$/i);
-    if(!m){bad.push(s);continue}
-    let[,dd,mm,yy,a,sep,b]=m; let y=+yy; if(y<100)y+=2000; let note='';
-    if(y>thisY+1||y<2000){const fy=lastY||thisY;note=`ano ${yy} corrigido para ${fy}`;y=fy}
-    lastY=y;
-    const d=y+'-'+pad(+mm)+'-'+pad(+dd); const k=num(a+(b?','+(b.length===1?b+'0':b):''));
-    if(+mm<1||+mm>12||+dd<1||+dd>31||!k){bad.push(s);continue}
-    if(b&&!/[,.]/.test(sep)) note=(note?note+'; ':'')+'espaço lido como vírgula';
-    parsed.push({d,kg:k,note,src:s});
-  }
-  parsed.sort((x,z)=>x.d<z.d?-1:1);
-  for(let i=1;i<parsed.length-1;i++){const p=parsed[i];if(Math.abs(p.kg-parsed[i-1].kg)>1&&Math.abs(p.kg-parsed[i+1].kg)>1)p.note=(p.note?p.note+'; ':'')+'muito diferente das vizinhas, confira'}
-  const ex=new Set(mine().map(w=>w.d));
-  const n=parsed.filter(p=>!ex.has(p.d)).length;
-  const flagged=parsed.filter(p=>p.note);
+  const {out,bad}=parseText($('#iPaste').value); parsed=out;
+  const ex=new Set(mine().map(w=>w.d)), n=parsed.filter(p=>!ex.has(p.d)).length, flagged=parsed.filter(p=>p.notes.length);
+  const nk=parsed.filter(p=>p.kg!=null).length, nc=parsed.filter(p=>p.cintura!=null).length;
   let h='';
-  if(parsed.length) h+=`<p class="note">${parsed.length} pesagens lidas · ${n} novas · ${parsed.length-n} já existentes${prof()?' em '+esc(prof().name):''}.</p>`;
-  if(flagged.length) h+=`<p class="note warn">Confira: ${flagged.map(p=>esc(br(p.d))+' ('+esc(kg(p.kg))+' kg): '+esc(p.note)).join(' · ')}</p>`;
+  if(parsed.length) h+=`<p class="note">${parsed.length} registros lidos (${nk} com peso, ${nc} com cintura) · ${n} novos · ${parsed.length-n} já existentes${prof()?' em '+esc(prof().name):''}.</p>`;
+  if(flagged.length) h+=`<p class="note warn">Confira: ${flagged.map(p=>esc(br(p.d))+': '+esc(p.notes.join(', '))).join(' · ')}</p>`;
   if(bad.length) h+=`<p class="note warn">Não entendi ${bad.length} linha(s): ${bad.slice(0,3).map(esc).join(' · ')}</p>`;
   $('#prev').innerHTML=h; $('#bImp').disabled=!parsed.length||!cur;
 }
 $('#iPaste').addEventListener('input',parse);
 $('#bImp').addEventListener('click',async()=>{if(!cur||!parsed.length)return;$('#bImp').disabled=true;
-  try{await saveMany(parsed.map(p=>({p:cur,d:p.d,kg:p.kg}))); flash(parsed.length+' pesagens importadas.');$('#iPaste').value='';parse();render()}catch(er){fail(er);$('#bImp').disabled=false}});
+  try{await saveMany(parsed.map(p=>({p:cur,d:p.d,kg:p.kg,cintura:p.cintura,hora:p.hora,obs:p.obs}))); flash(parsed.length+' registros importados.');$('#iPaste').value='';parse();render()}catch(er){fail(er);$('#bImp').disabled=false}});
 
 // ---- login e início
 function banner(t){const b=$('#banner');b.textContent=t;b.style.display=t?'block':'none'}
@@ -458,19 +487,19 @@ $('#bOut').addEventListener('click',async()=>{
   if(demo){demo=null;try{localStorage.removeItem('peso_demo')}catch(e){};location.reload();return}
   stop();try{await fb.signOut(fbAuth)}catch(e){};location.reload()});
 // backup: um arquivo JSON {profiles, weighs}; também aceita o data.json antigo do repositório academia-dados (ex-peso-dados)
-function backupObj(){return {app:'academia',version:2,exportedAt:new Date().toISOString(),profiles:profiles.map(({id,name,goal,order,email})=>({id,name,goal,order,email})),weighs:weighs.map(({p,d,kg,at})=>({p,d,kg,at}))}}
+function backupObj(){return {app:'academia',version:2,exportedAt:new Date().toISOString(),profiles:profiles.map(({id,name,goal,order,email})=>({id,name,goal,order,email})),weighs:weighs.map(({p,d,kg,cintura,hora,obs,at})=>({p,d,kg,cintura,hora,obs,at}))}}
 $('#bBak').addEventListener('click',()=>{const name='academia-'+todayStr()+'.json', t=JSON.stringify(backupObj(),null,1);
   if(isAndroidApp&&typeof Android.saveFile==='function'){window.onFileSaved=ok=>{if(ok!==null)flash(ok?'Backup salvo.':'Não consegui salvar o backup.')};Android.saveFile(name,t);return}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download=name;a.click()});
 $('#bRest').addEventListener('click',()=>$('#fRest').click());
 $('#fRest').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   let d;try{d=JSON.parse(await f.text())}catch(er){flash('Arquivo inválido.');return}
-  const ps=(d.profiles||[]).filter(p=>p&&p.id&&p.name), ws=(d.weighs||[]).filter(w=>w&&w.p&&/^\d{4}-\d\d-\d\d$/.test(w.d)&&+w.kg>0);
+  const ps=(d.profiles||[]).filter(p=>p&&p.id&&p.name), ws=(d.weighs||[]).filter(w=>w&&w.p&&/^\d{4}-\d\d-\d\d$/.test(w.d)&&(+w.kg>0||+w.cintura>0));
   if(!ws.length&&!ps.length){flash('Nenhuma pesagem no arquivo.');return}
   const ok=await ask('Importar backup',`<p>${ps.length} perfil(is) e ${ws.length} pesagem(ns). Os registros do arquivo são adicionados ou atualizados; nada é apagado.</p>`,'Importar');
   if(!ok)return;
   for(const p of ps){const old=profiles.find(x=>x.id===p.id);await saveP({...p,...(old?{order:old.order}:{order:p.order??profiles.length})})}
-  await saveMany(ws.map(w=>({p:w.p,d:w.d,kg:+w.kg})));flash(ws.length+' pesagens importadas.')});
+  await saveMany(ws.map(w=>({p:w.p,d:w.d,kg:+w.kg>0?+w.kg:null,cintura:+w.cintura>0?+w.cintura:null,hora:w.hora||null,obs:w.obs||null})));flash(ws.length+' pesagens importadas.')});
 
 // atualização do app Android pelas Releases (repositório público, não precisa de token)
 const verNum=v=>+((String(v).match(/(\d+)\s*$/)||[0,0])[1]);
