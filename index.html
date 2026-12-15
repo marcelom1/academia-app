@@ -13,172 +13,232 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#f6f6f7,#1d1e21);--ink:light-dark(#0d0d0e,#ececee);--mut:light-dark(#5d6066,#9a9ca3);--rule:light-dark(#c9cbcf,#33353a);--or:#ff4f00;--or2:light-dark(#c93e00,#ff7a3d);--good:light-dark(#1d6b46,#5fd39a)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#f6f6f7,#1d1e21);--ink:light-dark(#0d0d0e,#ececee);--mut:light-dark(#5d6066,#9a9ca3);--rule:light-dark(#d3d5d9,#2e3035);--or:#ff4f00;--or2:light-dark(#c93e00,#ff7a3d);--good:light-dark(#1d6b46,#5fd39a);--nav:68px}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
-.band{padding-block:clamp(20px,3vw,40px);padding-inline:max(4vw,16px)}
-.wrap{max-width:1240px;margin:0 auto}
-header.band{padding-bottom:0}
-.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
-h1{font-weight:500;font-size:clamp(22px,3vw,28px);line-height:1.05;margin:0}
-h2{font-weight:500;font-size:20px;margin:0 0 12px}
-.tabs{display:flex;flex-wrap:wrap;gap:6px}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(var(--nav) + env(safe-area-inset-bottom) + 16px)}
+.wrap{max-width:760px;margin:0 auto;padding-inline:16px}
+h1{font-weight:600;font-size:20px;line-height:1.1;margin:0}
+h2{font-weight:500;font-size:18px;margin:0 0 12px}
+h3{font-weight:500;font-size:14px;color:var(--mut);margin:24px 4px 8px;text-transform:uppercase;letter-spacing:.06em}
 button,input,textarea,select{font:inherit;font-size:16px;color:inherit}
-button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--rule);background:var(--card);cursor:pointer}
+button{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--rule);background:var(--card);cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--or);outline-offset:2px}
 button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 button.pri{background:var(--or);border-color:var(--or);color:#fff;font-weight:600}
 button.ghost{background:transparent;border-color:transparent;color:var(--mut)}
-button.sm{min-height:36px;padding:0 10px;font-size:14px}
-input,textarea{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+button.danger{background:transparent;border-color:transparent;color:var(--or2)}
+button.sm{min-height:36px;padding:0 12px;font-size:14px}
+input,textarea{background:var(--bg);border:1px solid var(--rule);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
 label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
-.read{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px 32px;align-items:end;margin-top:24px}
-.big{font-size:clamp(64px,13vw,128px);font-weight:500;line-height:.9;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.big small{font-size:.3em;letter-spacing:0;color:var(--mut);margin-left:6px}
-.sub{color:var(--mut);margin-top:8px}
 .delta{font-weight:600}
 .up{color:var(--or2)}.dn{color:var(--good)}
-.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-top:1px solid var(--rule)}
-.stats div{padding:10px 0;border-bottom:1px solid var(--rule)}
-.stats div:nth-child(odd){padding-right:12px}
-.stats b{display:block;font-size:24px;font-weight:500;font-variant-numeric:tabular-nums}
-.stats div>span{font-size:14px;color:var(--mut)}
-.chartbox{margin-top:24px;background:var(--card);border-radius:16px;padding:16px 8px 8px}
-.ctl{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;align-items:center;padding:0 8px 8px}
-#tip{font-size:15px;color:var(--mut);font-variant-numeric:tabular-nums}
-#tip b{color:var(--ink);font-weight:600}
-svg#ch{display:block;width:100%;height:clamp(240px,38vh,380px);touch-action:pan-y}
-svg text{font:13px Geist,system-ui,sans-serif;fill:var(--mut)}
-.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px}
-.panel{background:var(--card);border-radius:16px;padding:20px}
-.add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end}
-.add button{grid-column:1/-1}
-.note{font-size:14px;color:var(--mut);margin:10px 0 0}
-.list{max-height:520px;overflow:auto;margin:0 -8px}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-td,th{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:left}
-th{font-size:14px;font-weight:500;color:var(--mut);position:sticky;top:0;background:var(--card)}
-td.n{text-align:right;white-space:nowrap}th.n{text-align:right}
-td.a{text-align:right;white-space:nowrap}
-.bar{height:8px;border-radius:4px;background:var(--rule);position:relative;min-width:60px}
-.bar i{position:absolute;top:0;bottom:0;left:0;background:var(--ink);border-radius:4px}
-details{margin-top:24px}
-summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:center}
-textarea{min-height:180px;font-variant-numeric:tabular-nums;resize:vertical}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.note{font-size:14px;color:var(--mut);margin:8px 0 0}
 .warn{color:var(--or2)}
-#banner{display:none;background:var(--ink);color:var(--bg);padding:10px max(4vw,16px);font-size:15px}
-dialog{border:0;border-radius:16px;background:var(--card);color:var(--ink);padding:20px;width:min(420px,calc(100% - 32px))}
-dialog::backdrop{background:#0008}
-.empty{padding:40px 0;text-align:center;color:var(--mut)}
-#setup{display:none;max-width:520px;margin:0 auto}
-body.setup #setup{display:block}body.setup .app{display:none}
-#setup label{margin-top:14px}
-#sync{font-size:14px;color:var(--mut);white-space:nowrap}
-.cfg{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid var(--rule)}
-#duo{display:none}
-body.duo #duo{display:block}body.duo header .read,body.duo header .chartbox,body.duo main,body.duo #resumo{display:none}
-.duog{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;margin-top:16px}
-.dbig{font-size:clamp(48px,9vw,72px);font-weight:500;line-height:.95;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.dbig small{font-size:.35em;color:var(--mut);margin-left:4px;letter-spacing:0}
-svg.dch{display:block;width:100%;height:220px;margin-top:12px}
-.sumh{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px 24px;margin-bottom:16px}
-.sumh b{display:block;font-size:32px;font-weight:500;line-height:1.1;font-variant-numeric:tabular-nums}
+.panel{background:var(--card);border-radius:16px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.empty{padding:40px 16px;text-align:center;color:var(--mut)}
+/* barra de cima */
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0 10px;border-bottom:1px solid transparent}
+.bar .wrap{display:flex;align-items:center;gap:12px;justify-content:space-between}
+#sync{font-size:13px;color:var(--mut);font-weight:400;white-space:nowrap}
+.seg{display:inline-flex;background:var(--card);border-radius:12px;padding:3px;gap:2px;overflow-x:auto}
+.seg button{border:0;background:transparent;min-height:36px;padding:0 14px;border-radius:9px;font-size:15px;white-space:nowrap;color:var(--mut)}
+.seg button.on{background:var(--ink);color:var(--bg)}
+body.duo .bar .seg{visibility:hidden}
+/* telas */
+.view{display:none;padding-top:8px}
+.view.on{display:block}
+/* início */
+.hero{padding:8px 4px 16px}
+.big{font-size:clamp(64px,19vw,104px);font-weight:500;line-height:.9;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.big small{font-size:.28em;letter-spacing:0;color:var(--mut);margin-left:6px}
+.sub{color:var(--mut);margin-top:10px;font-size:15px}
+.chips{display:flex;gap:6px;overflow-x:auto}
+.ctl{display:flex;flex-direction:column;gap:6px;padding:0 4px 8px}
+#tip{font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums;min-height:21px}
+#tip b{color:var(--ink);font-weight:600}
+.chartbox{padding:12px 8px 8px}
+svg#ch{display:block;width:100%;height:clamp(220px,34vh,340px);touch-action:pan-y}
+svg text{font:12px Geist,system-ui,sans-serif;fill:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.stats div{background:var(--card);border-radius:14px;padding:12px 14px}
+.stats b{display:block;font-size:22px;font-weight:500;font-variant-numeric:tabular-nums}
+.stats div>span{font-size:13px;color:var(--mut);line-height:1.3;display:block}
+/* histórico */
+.hl{list-style:none;margin:0;padding:0;background:var(--card);border-radius:16px;overflow:hidden}
+.hl li{border-bottom:1px solid var(--rule)}.hl li:last-child{border:0}
+.hl button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:1fr auto;gap:2px 12px;width:100%;padding:12px 16px;cursor:pointer;font-variant-numeric:tabular-nums}
+.hl button:focus-visible{outline:2px solid var(--or);outline-offset:-2px}
+.hl .k{font-size:18px;font-weight:600;text-align:right}
+.hl .m{font-size:13px;color:var(--mut)}
+.hl .r{text-align:right;font-size:13px}
+.yr{font-size:13px;color:var(--mut);padding:14px 16px 6px;background:var(--bg);font-weight:600}
+/* resumo */
+.sumh{display:grid;gap:8px;margin-bottom:16px}
+.sumh div{background:var(--card);border-radius:14px;padding:14px 16px}
+.sumh b{display:block;font-size:28px;font-weight:500;line-height:1.1;font-variant-numeric:tabular-nums}
 .sumh span{font-size:14px;color:var(--mut)}
-@media(max-width:760px){.read,.grid2{grid-template-columns:minmax(0,1fr)}}
+.yc{display:grid;gap:8px}
+.yc>div{background:var(--card);border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-variant-numeric:tabular-nums}
+.yc .y{font-size:20px;font-weight:600}.yc .v{font-size:20px;font-weight:600;text-align:right}
+.yc .m{font-size:13px;color:var(--mut)}.yc .m.r{text-align:right}
+/* nós dois */
+.duog{display:grid;gap:12px;margin-top:12px}
+.dbig{font-size:56px;font-weight:500;line-height:.95;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.dbig small{font-size:.35em;color:var(--mut);margin-left:4px;letter-spacing:0}
+svg.dch{display:block;width:100%;height:200px;margin-top:12px}
+/* ajustes */
+.set{background:var(--card);border-radius:16px;padding:4px 16px}
+.set>*{padding-block:12px}
+.set>*+*{border-top:1px solid var(--rule)}
+.set .lnk{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;width:100%;min-height:52px;cursor:pointer}
+.set .lnk::after{content:"›";color:var(--mut);font-size:22px}
+.set .lnk:focus-visible{outline:2px solid var(--or)}
+.set .lnk.red{color:var(--or2)}.set .lnk.red::after{content:""}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+textarea{min-height:180px;font-variant-numeric:tabular-nums;resize:vertical}
+#upd{border:2px solid var(--or)}
+/* menu de baixo */
+nav.tab{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--rule);padding-bottom:env(safe-area-inset-bottom)}
+nav.tab .wrap{display:flex;padding-inline:4px}
+nav.tab button{all:unset;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:var(--nav);font-size:12px;color:var(--mut);cursor:pointer;position:relative}
+nav.tab button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav.tab button.on{color:var(--or2);font-weight:600}
+nav.tab button:focus-visible{outline:2px solid var(--or);outline-offset:-4px;border-radius:12px}
+nav.tab button .dot{position:absolute;top:12px;left:calc(50% + 8px);width:8px;height:8px;border-radius:50%;background:var(--or)}
+/* botão de pesar */
+#fab{position:fixed;right:16px;bottom:calc(var(--nav) + env(safe-area-inset-bottom) + 16px);z-index:6;border-radius:16px;min-height:56px;padding:0 20px;box-shadow:0 6px 20px #0004;display:none}
+body.fab #fab{display:block}
+body.fab{padding-bottom:calc(var(--nav) + env(safe-area-inset-bottom) + 88px)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nav) + env(safe-area-inset-bottom) + 84px);z-index:7;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;max-width:calc(100% - 32px);display:none}
+#banner{display:none;background:var(--ink);color:var(--bg);padding:8px 16px;font-size:14px;text-align:center}
+dialog{border:0;border-radius:20px;background:var(--card);color:var(--ink);padding:20px;width:min(440px,calc(100% - 24px))}
+dialog::backdrop{background:#0009}
+dialog h2{font-size:20px}
+.fl>*+*{margin-top:12px}
+#setup{display:none;max-width:520px;margin:0 auto;padding:40px 20px}
+body.setup #setup{display:block}body.setup .app{display:none}
+@media(min-width:700px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}.duog{grid-template-columns:1fr 1fr}}
 @media(prefers-reduced-motion:no-preference){button{transition:background .15s}}
 </style>
 </head>
 <body>
-<div id="banner"></div>
-<section id="setup" class="band">
+<section id="setup">
   <h1>Academia</h1>
   <p class="sub">Entre com a sua conta Google. Só as contas liberadas veem e gravam as pesagens.</p>
   <div class="row" style="margin-top:20px"><button class="pri" type="button" id="bLogin">Entrar com Google</button><button type="button" id="bDemo" class="ghost">Só testar (modo demonstração)</button></div>
   <p class="note warn" id="setupMsg"></p>
 </section>
 <div class="app">
-<header class="band"><div class="wrap">
-  <div class="top">
-    <h1>Academia <span id="sync"></span></h1>
-    <div class="tabs" id="tabs"></div>
+<div id="banner"></div>
+<div class="bar"><div class="wrap">
+  <h1>Academia <span id="sync"></span></h1>
+  <div class="seg" id="tabs" role="tablist" aria-label="Pessoa"></div>
+</div></div>
+
+<section class="view wrap" id="v-inicio">
+  <div class="hero">
+    <div class="big" id="cur">–<small>kg</small></div>
+    <div class="sub" id="curSub">Carregando…</div>
   </div>
-  <div class="read">
-    <div>
-      <div class="big" id="cur">–<small>kg</small></div>
-      <div class="sub" id="curSub">Carregando…</div>
-    </div>
-    <div class="stats" id="stats"></div>
-  </div>
-  <div class="chartbox">
+  <div class="panel chartbox">
     <div class="ctl">
-      <div class="tabs" id="range"></div>
+      <div class="chips" id="range"></div>
       <div id="tip">Toque no gráfico para ver cada pesagem</div>
     </div>
     <svg id="ch" role="img" aria-label="Gráfico da evolução do peso"></svg>
   </div>
-</div></header>
-<section id="duo" class="band" style="padding-top:16px"><div class="wrap">
-  <div class="tabs" id="duoRange"></div>
-  <div class="duog" id="duoCards"></div>
-</div></section>
+  <div class="stats" id="stats"></div>
+</section>
 
-<main class="band"><div class="wrap grid2">
-  <section class="panel">
-    <h2>Nova pesagem</h2>
-    <form id="fAdd" class="add">
-      <div><label for="iDate">Data</label><input type="date" id="iDate" required></div>
-      <div><label for="iKg">Peso (kg)</label><input id="iKg" inputmode="decimal" placeholder="65,40" autocomplete="off"></div>
-      <div><label for="iCm">Cintura (cm, opcional)</label><input id="iCm" inputmode="decimal" placeholder="94" autocomplete="off"></div>
-      <div></div>
-      <button class="pri" type="submit">Salvar</button>
-    </form>
-    <p class="note" id="addMsg"></p>
-    <h2 style="margin-top:24px">Meta</h2>
-    <form id="fGoal" class="add">
-      <div><label for="iGoal">Peso desejado (kg)</label><input id="iGoal" inputmode="decimal" placeholder="64,00" autocomplete="off"></div>
-      <button type="submit" style="grid-column:auto">Salvar meta</button>
-    </form>
-    <div class="row">
-      <button class="sm" id="bRen" type="button">Editar perfil</button>
-      <button class="sm" id="bNew" type="button">Novo perfil</button>
-      <button class="sm ghost" id="bCopy" type="button">Copiar como texto</button>
-    </div>
+<section class="view wrap" id="v-hist">
+  <div id="list"></div>
+</section>
 
-    <details id="imp">
-      <summary>Importar do bloco de notas</summary>
-      <p class="note" style="margin-top:0">Cole as linhas como você anota (ex.: 09/01/2026 - peso 67,90 cintura 94). Entende também a hora e observações entre parênteses. As datas que já existem são atualizadas.</p>
-      <label for="iPaste">Texto colado</label>
-      <textarea id="iPaste" placeholder="09/01/2026 - peso 67,90&#10;16/01/2026 - peso 67,00"></textarea>
-      <div id="prev"></div>
-      <div class="row"><button id="bImp" class="pri" type="button" disabled>Importar</button></div>
-    </details>
-  </section>
-
-  <section class="panel">
-    <h2>Histórico</h2>
-    <div class="list" id="list"></div>
-    <div class="cfg">
-      <button class="sm" id="bBak" type="button">Baixar backup</button>
-      <button class="sm" id="bRest" type="button">Importar backup</button>
-      <input type="file" id="fRest" accept=".json,application/json" hidden>
-      <button class="sm ghost" id="bOut" type="button">Sair</button>
-    </div>
-    <p class="note" id="who"></p>
-    <div id="upd" class="panel" style="display:none;margin-top:16px;border:2px solid var(--or)">
-      <h2>Nova versão do app <span id="updV"></span></h2>
-      <p class="note" id="updMsg">O app baixa a atualização e o Android pede para você confirmar.</p>
-      <div class="row"><button class="pri sm" id="bUpd" type="button">Atualizar agora</button></div>
-    </div>
-  </section>
-</div></main>
-<section id="resumo" class="band" style="padding-top:0"><div class="wrap panel">
-  <h2>Resumo</h2>
+<section class="view wrap" id="v-resumo">
   <div id="sum"></div>
-</div></section>
+</section>
+
+<section class="view wrap" id="v-duo">
+  <div class="chips" id="duoRange"></div>
+  <div class="duog" id="duoCards"></div>
+</section>
+
+<section class="view wrap" id="v-ajustes">
+  <div id="upd" class="panel" style="display:none;margin-bottom:8px">
+    <h2>Nova versão do app <span id="updV"></span></h2>
+    <p class="note" id="updMsg">O app baixa a atualização e o Android pede para você confirmar.</p>
+    <div class="row"><button class="pri" id="bUpd" type="button">Atualizar agora</button></div>
+  </div>
+
+  <h3 id="hProf">Perfil</h3>
+  <form id="fProf" class="panel fl">
+    <div><label for="pName">Nome</label><input id="pName" maxlength="30" autocomplete="off"></div>
+    <div><label for="pGoal">Meta de peso (kg, opcional)</label><input id="pGoal" inputmode="decimal" placeholder="64,00" autocomplete="off"></div>
+    <div><label for="pMail">Conta Google de quem usa este perfil (opcional)</label><input id="pMail" type="email" autocapitalize="off" autocomplete="off">
+      <p class="note">Com a conta preenchida, o app abre neste perfil para essa pessoa e o widget mostra o peso dela.</p></div>
+    <button class="pri" type="submit">Salvar perfil</button>
+  </form>
+  <div class="set" style="margin-top:8px"><button type="button" class="lnk" id="bNew">Adicionar outra pessoa</button></div>
+
+  <h3>Dados</h3>
+  <div class="set">
+    <button type="button" class="lnk" id="bImpOpen">Importar do bloco de notas</button>
+    <button type="button" class="lnk" id="bCopy">Copiar histórico como texto</button>
+    <button type="button" class="lnk" id="bBak">Baixar backup</button>
+    <button type="button" class="lnk" id="bRest">Restaurar backup</button>
+  </div>
+  <input type="file" id="fRest" accept=".json,application/json" hidden>
+
+  <h3>Conta</h3>
+  <div class="set">
+    <div class="note" id="who" style="margin:0"></div>
+    <button type="button" class="lnk red" id="bOut">Sair</button>
+  </div>
+  <p class="note" id="ver" style="text-align:center;margin:24px 0"></p>
+</section>
+
+<button type="button" class="pri" id="fab">+ Nova pesagem</button>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<nav class="tab" aria-label="Menu"><div class="wrap">
+  <button type="button" data-v="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>Início</button>
+  <button type="button" data-v="hist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r=".8"/><circle cx="3.5" cy="12" r=".8"/><circle cx="3.5" cy="18" r=".8"/></svg>Histórico</button>
+  <button type="button" data-v="resumo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Resumo</button>
+  <button type="button" data-v="duo" id="navDuo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><circle cx="16.5" cy="9" r="2.7"/><path d="M2.5 20c.6-3.6 2.8-5.5 5.5-5.5s4.9 1.9 5.5 5.5M14 14.6c.8-.4 1.6-.6 2.5-.6 2.3 0 4.2 1.6 4.8 4.8"/></svg>Nós dois</button>
+  <button type="button" data-v="ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="dot" id="updDot" hidden></span>Ajustes</button>
+</div></nav>
 </div>
+
+<dialog id="dEntry"><form method="dialog" id="fEntry" class="fl">
+  <h2 id="eT">Nova pesagem</h2>
+  <div><label for="eDate">Data</label><input type="date" id="eDate" required></div>
+  <div class="grid2">
+    <div><label for="eKg">Peso (kg)</label><input id="eKg" inputmode="decimal" placeholder="65,40" autocomplete="off"></div>
+    <div><label for="eCm">Cintura (cm)</label><input id="eCm" inputmode="decimal" placeholder="opcional" autocomplete="off"></div>
+  </div>
+  <div><label for="eObs">Observação</label><input id="eObs" maxlength="200" placeholder="opcional" autocomplete="off"></div>
+  <p class="note warn" id="eMsg" style="min-height:0"></p>
+  <div class="row" style="justify-content:space-between">
+    <button type="button" class="danger" id="eDel">Apagar</button>
+    <div class="row" style="margin:0;margin-left:auto">
+      <button type="button" class="ghost" onclick="this.closest('dialog').close()">Cancelar</button>
+      <button value="ok" type="submit" class="pri" id="eOk">Salvar</button>
+    </div>
+  </div>
+</form></dialog>
+
+<dialog id="dImp"><form method="dialog" class="fl">
+  <h2>Importar do bloco de notas</h2>
+  <p class="note" style="margin:0">Cole as linhas como você anota (ex.: 09/01/2026 - peso 67,90 cintura 94). Entende também a hora e observações entre parênteses. As datas que já existem são atualizadas.</p>
+  <textarea id="iPaste" aria-label="Texto colado" placeholder="09/01/2026 - peso 67,90&#10;16/01/2026 - peso 67,00"></textarea>
+  <div id="prev"></div>
+  <div class="row" style="justify-content:flex-end">
+    <button value="no" type="submit" class="ghost">Fechar</button>
+    <button id="bImp" class="pri" type="button" disabled>Importar</button>
+  </div>
+</form></dialog>
 
 <dialog id="dlg"><form method="dialog" id="fDlg">
   <h2 id="dT"></h2>
@@ -203,7 +263,7 @@ const sg=n=>(n>0?'+':n<0?'−':'±')+kg(Math.abs(n));
 const num=s=>{s=String(s||'').trim().replace(/\s+/,',').replace(',','.');const v=parseFloat(s);return isFinite(v)&&v>20&&v<300?Math.round(v*100)/100:null};
 const DAY=864e5;
 
-let profiles=[], weighs=[], cur=localGet('pid'), range=localGet('range')||'1a', loaded=false;
+let profiles=[], weighs=[], cur=localGet('pid'), range=localGet('range')||'1a', loaded=false, view=localGet('view')||'inicio';
 function localGet(k){try{return localStorage.getItem('peso_'+k)}catch(e){return null}}
 function localSet(k,v){try{localStorage.setItem('peso_'+k,v)}catch(e){}}
 
@@ -214,20 +274,26 @@ function kgs(){return mine().filter(w=>w.kg!=null)}                             
 const cmFmt=n=>n==null?'':String(n).replace('.',',');
 function prof(){return profiles.find(p=>p.id===cur)}
 
+const VIEWS=['inicio','hist','resumo','duo','ajustes'];
 function render(){
-  if(cur!=='__duo'&&!profiles.find(p=>p.id===cur)) cur=profiles[0]?.id||null;
-  if(cur==='__duo'&&profiles.length<2) cur=profiles[0]?.id||null;
-  $('#tabs').innerHTML=profiles.map(p=>`<button type="button" data-p="${esc(p.id)}" class="${p.id===cur?'on':''}">${esc(p.name)}</button>`).join('')
-    +(profiles.length>1?`<button type="button" data-p="__duo" class="${cur==='__duo'?'on':''}">Nós dois</button>`:'');
-  document.body.classList.toggle('duo',cur==='__duo');
-  if(cur==='__duo'){renderDuo();return}
+  if(!profiles.find(p=>p.id===cur)) cur=profiles[0]?.id||null;
+  if(!VIEWS.includes(view)||(view==='duo'&&profiles.length<2)) view='inicio';
+  $('#tabs').innerHTML=profiles.map(p=>`<button type="button" role="tab" aria-selected="${p.id===cur}" data-p="${esc(p.id)}" class="${p.id===cur?'on':''}">${esc(p.name)}</button>`).join('');
+  $('#tabs').style.display=profiles.length>1?'':'none';
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));
+  document.querySelectorAll('nav.tab [data-v]').forEach(b=>{const on=b.dataset.v===view;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  $('#navDuo').style.display=profiles.length>1?'':'none';
+  document.body.classList.toggle('duo',view==='duo');
+  document.body.classList.toggle('fab',(view==='inicio'||view==='hist')&&!!cur);
+  renderProfile();
+  if(view==='duo'){renderDuo();return}
   $('#range').innerHTML=RANGES.map(r=>`<button type="button" class="sm ${r[0]===range?'on':''}" data-r="${r[0]}">${r[1]}</button>`).join('');
-  const P=prof(); $('#iGoal').value=P&&P.goal?kg(P.goal):'';
+  const P=prof();
   const all=kgs(), recs=mine();
   if(!all.length){
     $('#cur').innerHTML='–<small>kg</small>';
-    $('#curSub').textContent=loaded?'Nenhuma pesagem ainda. Registre a primeira ao lado ou importe do bloco de notas.':'Carregando…';
-    $('#stats').innerHTML='';$('#list').innerHTML=`<div class="empty">${loaded?'O histórico aparece aqui.':'Carregando…'}</div>`;
+    $('#curSub').textContent=loaded?(cur?'Nenhuma pesagem ainda. Toque em “+ Nova pesagem” ou importe do bloco de notas em Ajustes.':'Crie um perfil em Ajustes.'):'Carregando…';
+    $('#stats').innerHTML='';renderList();
     draw();renderSummary();return;
   }
   const last=all[all.length-1], prev=all[all.length-2];
@@ -252,19 +318,31 @@ function render(){
     goal?[`${sg(last.kg-goal)}`,`até a meta de ${esc(kg(goal))} kg`]:[String(all.length),'pesagens registradas']
   ];
   $('#stats').innerHTML=items.map(i=>`<div><b>${i[0]}</b><span>${i[1]}</span></div>`).join('');
-  // list: todos os registros, do mais novo para o mais antigo; a diferença é contra a pesagem anterior
-  const rows=recs.slice().reverse().map(w=>{
-    const i=all.indexOf(w), d=w.kg!=null&&i>0?w.kg-all[i-1].kg:null;
-    const t=[w.hora,w.obs].filter(Boolean).map(esc).join(' · ');
-    return `<tr><td>${br(w.d)}${t?`<div class="note" style="margin:0">${t}</div>`:''}</td><td class="n"><b>${w.kg!=null?kg(w.kg):'–'}</b></td><td class="n ${d>0?'up':d<0?'dn':''}">${d==null?'':sg(d)}</td><td class="n">${w.cintura!=null?esc(cmFmt(w.cintura))+' cm':''}</td><td class="a"><button type="button" class="sm ghost" data-e="${esc(w.id)}" aria-label="Editar ${br(w.d)}">Editar</button></td></tr>`}).join('');
-  $('#list').innerHTML=`<table><thead><tr><th>Data</th><th class="n">Peso</th><th class="n">Dif.</th><th class="n">Cintura</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+  renderList();
   renderSummary();
   draw();
+}
+// histórico: do mais novo para o mais antigo, separado por ano; tocar abre a edição
+function renderList(){
+  const all=kgs(), recs=mine();
+  if(!recs.length){$('#list').innerHTML=`<div class="empty">${loaded?'Nenhuma pesagem ainda.':'Carregando…'}</div>`;return}
+  let h='', yr='';
+  for(const w of recs.slice().reverse()){
+    if(w.d.slice(0,4)!==yr){if(yr)h+='</ul>';yr=w.d.slice(0,4);h+=`<div class="yr">${yr}</div><ul class="hl">`}
+    const i=all.indexOf(w), d=w.kg!=null&&i>0?w.kg-all[i-1].kg:null;
+    const t=[w.hora,w.cintura!=null?'cintura '+cmFmt(w.cintura)+' cm':'',w.obs].filter(Boolean).map(esc).join(' · ');
+    h+=`<li><button type="button" data-e="${esc(w.id)}" aria-label="Editar ${br(w.d)}"><span>${br(w.d)}</span><span class="k">${w.kg!=null?kg(w.kg):'–'}</span><span class="m">${t}</span><span class="r ${cls(d)}">${d==null?'':sg(d)+' kg'}</span></button></li>`;
+  }
+  $('#list').innerHTML=h+'</ul>';
+}
+function renderProfile(){
+  const P=prof(); $('#fProf').style.display=P?'':'none'; $('#hProf').textContent=P?'Perfil de '+P.name:'Perfil';
+  if(P&&document.activeElement?.closest('#fProf')==null){$('#pName').value=P.name;$('#pGoal').value=P.goal?kg(P.goal):'';$('#pMail').value=P.email||''}
 }
 
 // ---- chart
 let pts=[];
-function draw(){if(cur==='__duo')return;pts=drawChart($('#ch'),kgs(),prof()?.goal)||[]}
+function draw(){if(view!=='inicio')return;pts=drawChart($('#ch'),kgs(),prof()?.goal)||[]}
 // desenha um gráfico de peso; fixed={t0,t1} usa o mesmo período para todos (tela "Nós dois")
 function drawChart(svg,all,goal,fixed){
   const W=svg.clientWidth, H=svg.clientHeight; if(!W) return;
@@ -303,7 +381,7 @@ function drawChart(svg,all,goal,fixed){
   svg.innerHTML=g;
   return pts;
 }
-const ro=new ResizeObserver(draw); ro.observe($('#ch'));
+const ro=new ResizeObserver(()=>draw()); ro.observe($('#ch'));
 
 // ---- "Nós dois": os perfis lado a lado, cada um com o seu gráfico, no mesmo período
 const kgsOf=id=>weighs.filter(w=>w.p===id&&w.kg!=null).sort((a,b)=>a.d<b.d?-1:1);
@@ -324,7 +402,7 @@ function renderDuo(){
       <svg class="dch" data-p="${esc(P.id)}" role="img" aria-label="Gráfico de ${esc(P.name)}"></svg></div>`}).join('');
   drawDuo();
 }
-function drawDuo(){if(cur!=='__duo')return;const span=duoSpan();
+function drawDuo(){if(view!=='duo')return;const span=duoSpan();
   document.querySelectorAll('svg.dch').forEach(svg=>{const P=profiles.find(x=>x.id===svg.dataset.p);if(P)drawChart(svg,kgsOf(P.id),P.goal,span)})}
 const roDuo=new ResizeObserver(drawDuo); roDuo.observe($('#duoCards'));
 $('#duoRange').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;range=b.dataset.r;localSet('range',range);render()});
@@ -346,13 +424,14 @@ function renderSummary(){
     h+=`<div><b class="${cls(dm)}">${sg(dm)} kg</b><span>média de ${MES[+ym.slice(5)-1]}: ${esc(kg(avgOf(now)))} kg agora, ${esc(kg(avgOf(bef)))} kg em ${py.slice(0,4)}</span></div>`}
   h+='</div>';
   const years=[...new Set(all.map(w=>w.d.slice(0,4)))].sort().reverse();
-  const rows=years.map(y=>{
+  const cards=years.map(y=>{
     const ys=all.filter(w=>w.d.startsWith(y)), prevY=all.filter(w=>w.d<y+'-01-01').at(-1), base=prevY||ys[0], v=ys.at(-1).kg-base.kg;
     const cy=recs.filter(w=>w.d.startsWith(y)&&w.cintura!=null);
     const mn=Math.min(...ys.map(w=>w.kg)), mx=Math.max(...ys.map(w=>w.kg));
-    return `<tr><td><b>${y}</b><div class="note" style="margin:0">mín ${esc(kg(mn))} · máx ${esc(kg(mx))}${cy.length?` · cintura ${esc(cmFmt(cy[0].cintura))}${cy.length>1?' → '+esc(cmFmt(cy.at(-1).cintura)):''} cm`:''}</div></td>
-      <td class="n">${esc(kg(avgOf(ys)))}</td><td class="n ${cls(v)}">${sg(v)}</td><td class="n">${ys.length}</td></tr>`}).join('');
-  el.innerHTML=h+`<div class="scroll"><table><thead><tr><th>Ano</th><th class="n">Média</th><th class="n">Variação</th><th class="n">Pesagens</th></tr></thead><tbody>${rows}</tbody></table></div><p class="note">Variação: da última pesagem do ano anterior até a última do ano.</p>`;
+    return `<div><span class="y">${y}</span><span class="v ${cls(v)}">${sg(v)} kg</span>
+      <span class="m">média ${esc(kg(avgOf(ys)))} · mín ${esc(kg(mn))} · máx ${esc(kg(mx))}${cy.length?`<br>cintura ${esc(cmFmt(cy[0].cintura))}${cy.length>1?' → '+esc(cmFmt(cy.at(-1).cintura)):''} cm`:''}</span>
+      <span class="m r">${ys.length} pesagens</span></div>`}).join('');
+  el.innerHTML=h+`<h3>Ano a ano</h3><div class="yc">${cards}</div><p class="note" style="margin:12px 4px">A variação de cada ano vai da última pesagem do ano anterior até a última do ano.</p>`;
 }
 
 // ---- widget do Android: manda o peso de quem está usando o celular
@@ -368,7 +447,7 @@ function pushWidget(){
   try{Android.setWidget(j)}catch(e){}
 }
 function hover(e){
-  if(!pts.length||cur==='__duo') return; const r=$('#ch').getBoundingClientRect(), mx=e.clientX-r.left;
+  if(!pts.length||view!=='inicio') return; const r=$('#ch').getBoundingClientRect(), mx=e.clientX-r.left;
   let b=pts[0]; for(const p of pts) if(Math.abs(p.X-mx)<Math.abs(b.X-mx)) b=p;
   $('#hov').innerHTML=`<line x1="${b.X}" x2="${b.X}" y1="0" y2="${r.height}" stroke="var(--or)" stroke-width="1"/><circle cx="${b.X}" cy="${b.Y}" r="7" fill="none" stroke="var(--or)" stroke-width="2"/>`;
   const i=pts.indexOf(b), pv=pts[i-1]; const dd=pv?b.w.kg-pv.w.kg:null;
@@ -382,7 +461,7 @@ function ask(title,body,okText='OK'){
   return new Promise(res=>{const dl=$('#dlg');$('#dT').textContent=title;$('#dBody').innerHTML=body;$('#dOk').textContent=okText;
     dl.onclose=()=>res(dl.returnValue==='ok');dl.returnValue='';dl.showModal();const f=dl.querySelector('input');if(f)f.focus()});
 }
-function flash(t){$('#addMsg').textContent=t;clearTimeout(flash.t);flash.t=setTimeout(()=>$('#addMsg').textContent='',4000)}
+function flash(t){const el=$('#toast');el.textContent=t;el.style.display='block';clearTimeout(flash.t);flash.t=setTimeout(()=>el.style.display='none',3500)}
 
 // ---- dados: Firebase (Firestore), igual aos apps de finanças e de ordens de serviço.
 // perfis/<id> {name, goal, order, email}  ·  pesagens/<perfil>_<AAAA-MM-DD> {p, d, kg?, cintura?, hora?, obs?, at, por}
@@ -484,31 +563,42 @@ const fail=e=>{console.error(e);flash('Não foi possível salvar. Tente de novo.
 
 // ---- events
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;cur=b.dataset.p;localSet('pid',cur);$('#tip').textContent='Toque no gráfico para ver cada pesagem';render();parse()});
+function go(v){view=v;localSet('view',v);render();scrollTo(0,0)}
+document.querySelector('nav.tab').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)go(b.dataset.v)});
 $('#range').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;range=b.dataset.r;localSet('range',range);render()});
-$('#iDate').value=todayStr();
-$('#fAdd').addEventListener('submit',async e=>{e.preventDefault();if(!cur){flash('Crie um perfil primeiro (botão Novo perfil).');return}
-  const rk=$('#iKg').value.trim(), rc=$('#iCm').value.trim(), d=$('#iDate').value;
-  const v=rk?num(rk):null, c=rc?cm(rc):null;
-  if(rk&&!v){flash('Digite um peso válido, como 65,40.');return} if(rc&&!c){flash('Digite a cintura em cm, como 94.');return}
-  if(!v&&!c){flash('Digite o peso, a cintura ou os dois.');return}
-  const exists=weighs.some(w=>w.id===cur+'_'+d);
-  try{await saveMany([{p:cur,d,kg:v,cintura:c}]);flash((exists?'Atualizado: ':'Salvo: ')+br(d)+(v?' · '+kg(v)+' kg':'')+(c?' · cintura '+cmFmt(c)+' cm':''));$('#iKg').value='';$('#iCm').value='';render()}catch(er){fail(er)}});
-$('#fGoal').addEventListener('submit',async e=>{e.preventDefault();const P=prof();if(!P)return;
-  const raw=$('#iGoal').value.trim(), v=raw?num(raw):null; if(raw&&!v){flash('Meta inválida.');return}
-  try{await saveP({...P,goal:v});render();flash(v?'Meta salva.':'Meta removida.')}catch(er){fail(er)}});
-$('#list').addEventListener('click',async e=>{const b=e.target.closest('[data-e]');if(!b)return;const w=weighs.find(x=>x.id===b.dataset.e);if(!w)return;
-  const ok=await ask('Editar '+br(w.d),`<label for="eKg">Peso (kg)</label><input id="eKg" inputmode="decimal" value="${w.kg!=null?esc(kg(w.kg)):''}"><label for="eCm" style="margin-top:12px">Cintura (cm)</label><input id="eCm" inputmode="decimal" value="${esc(cmFmt(w.cintura))}"><label for="eObs" style="margin-top:12px">Observação</label><input id="eObs" maxlength="200" value="${esc(w.obs||'')}"><label style="margin-top:12px"><input type="checkbox" id="eDel" style="width:auto;min-height:0;margin-right:8px">Apagar este registro</label>`,'Salvar');
-  if(!ok)return; try{ if($('#eDel').checked) await delW(w.id); else{
-    const rk=$('#eKg').value.trim(), rc=$('#eCm').value.trim(), v=rk?num(rk):null, c=rc?cm(rc):null;
-    if((rk&&!v)||(rc&&!c)||(!v&&!c)){flash('Confira o peso e a cintura.');return}
-    await saveMany([{p:w.p,d:w.d,kg:v,cintura:c,hora:w.hora,obs:$('#eObs').value.trim()}],true)} render()}catch(er){fail(er)}});
-$('#bRen').addEventListener('click',async()=>{const P=prof();if(!P)return;
-  const ok=await ask('Editar perfil',`<label for="nName">Nome</label><input id="nName" maxlength="30" value="${esc(P.name)}"><label for="nMail" style="margin-top:12px">Conta Google de quem usa este perfil (opcional)</label><input id="nMail" type="email" autocapitalize="off" value="${esc(P.email||'')}"><p class="note">Com a conta preenchida, o app já abre neste perfil para essa pessoa.</p>`,'Salvar');
-  const n=$('#nName').value.trim(), em=$('#nMail').value.trim(); if(ok&&n) try{await saveP({...P,name:n,email:em||null});render()}catch(er){fail(er)}});
+
+// ---- janela de pesagem: nova ou edição (um registro por pessoa por dia)
+let editing=null;
+function fillEntry(){const w=weighs.find(x=>x.id===cur+'_'+$('#eDate').value);editing=w||null;
+  $('#eKg').value=w&&w.kg!=null?kg(w.kg):'';$('#eCm').value=w?cmFmt(w.cintura):'';$('#eObs').value=w?.obs||'';
+  $('#eT').textContent=w?'Editar '+br(w.d):'Nova pesagem';$('#eDel').style.visibility=w?'visible':'hidden';$('#eMsg').textContent=''}
+function openEntry(id){if(!cur){go('ajustes');flash('Crie um perfil primeiro.');return}
+  const w=id&&weighs.find(x=>x.id===id); $('#eDate').value=w?w.d:todayStr(); fillEntry(); $('#dEntry').showModal(); if(!w)$('#eKg').focus()}
+$('#fab').addEventListener('click',()=>openEntry());
+$('#list').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(b)openEntry(b.dataset.e)});
+$('#eDate').addEventListener('change',fillEntry);
+$('#fEntry').addEventListener('submit',async e=>{e.preventDefault();
+  const rk=$('#eKg').value.trim(), rc=$('#eCm').value.trim(), d=$('#eDate').value, v=rk?num(rk):null, c=rc?cm(rc):null, msg=t=>$('#eMsg').textContent=t;
+  if(!d){msg('Escolha a data.');return} if(rk&&!v){msg('Digite um peso válido, como 65,40.');return} if(rc&&!c){msg('Digite a cintura em cm, como 94.');return}
+  if(!v&&!c){msg('Digite o peso, a cintura ou os dois.');return}
+  $('#dEntry').close();
+  try{await saveMany([{p:cur,d,kg:v,cintura:c,hora:editing?.hora,obs:$('#eObs').value.trim()}],true);
+    flash((editing?'Atualizado: ':'Salvo: ')+br(d)+(v?' · '+kg(v)+' kg':'')+(c?' · cintura '+cmFmt(c)+' cm':''));render()}catch(er){fail(er)}});
+$('#eDel').addEventListener('click',async()=>{if(!editing)return;const w=editing;$('#dEntry').close();
+  if(!await ask('Apagar pesagem',`<p>Apagar o registro de ${br(w.d)}${w.kg!=null?' ('+kg(w.kg)+' kg)':''}?</p>`,'Apagar'))return;
+  try{await delW(w.id);flash('Registro apagado.');render()}catch(er){fail(er)}});
+
+// ---- perfil
+$('#fProf').addEventListener('submit',async e=>{e.preventDefault();const P=prof();if(!P)return;
+  const n=$('#pName').value.trim(), rg=$('#pGoal').value.trim(), g=rg?num(rg):null, em=$('#pMail').value.trim();
+  if(!n){flash('Digite o nome.');return} if(rg&&!g){flash('Meta inválida. Use algo como 64,00.');return}
+  document.activeElement?.blur();
+  try{await saveP({...P,name:n,goal:g,email:em||null});render();flash('Perfil salvo.')}catch(er){fail(er)}});
 $('#bNew').addEventListener('click',async()=>{
-  const ok=await ask('Novo perfil',`<label for="nName">Nome</label><input id="nName" maxlength="30">`,'Criar');
+  const ok=await ask('Adicionar pessoa',`<label for="nName">Nome</label><input id="nName" maxlength="30">`,'Criar');
   const n=$('#nName').value.trim(); if(!ok||!n)return;
-  const id='p'+Date.now().toString(36); try{await saveP({id,name:n,order:profiles.length});cur=id;localSet('pid',id);render()}catch(er){fail(er)}});
+  const id='p'+Date.now().toString(36); try{await saveP({id,name:n,order:profiles.length});cur=id;localSet('pid',id);render();flash(n+' adicionado(a).')}catch(er){fail(er)}});
+$('#bImpOpen').addEventListener('click',()=>{parse();$('#dImp').showModal()});
 $('#bCopy').addEventListener('click',async()=>{const t=mine().map(w=>br(w.d)+' -'+(w.kg!=null?' peso '+kg(w.kg):'')+(w.cintura!=null?' cintura '+cmFmt(w.cintura):'')+(w.obs?' ('+w.obs+')':'')).join('\n');
   try{await navigator.clipboard.writeText(t);flash('Histórico copiado.')}catch(e){await ask('Copie o texto',`<textarea readonly style="min-height:240px">${esc(t)}</textarea>`)}});
 
@@ -554,7 +644,7 @@ function parse(){
 }
 $('#iPaste').addEventListener('input',parse);
 $('#bImp').addEventListener('click',async()=>{if(!cur||!parsed.length)return;$('#bImp').disabled=true;
-  try{await saveMany(parsed.map(p=>({p:cur,d:p.d,kg:p.kg,cintura:p.cintura,hora:p.hora,obs:p.obs}))); flash(parsed.length+' registros importados.');$('#iPaste').value='';parse();render()}catch(er){fail(er);$('#bImp').disabled=false}});
+  try{await saveMany(parsed.map(p=>({p:cur,d:p.d,kg:p.kg,cintura:p.cintura,hora:p.hora,obs:p.obs}))); flash(parsed.length+' registros importados.');$('#iPaste').value='';parse();$('#dImp').close();render()}catch(er){fail(er);$('#bImp').disabled=false}});
 
 // ---- login e início
 function banner(t){const b=$('#banner');b.textContent=t;b.style.display=t?'block':'none'}
@@ -567,7 +657,7 @@ $('#bLogin').addEventListener('click',async()=>{
   if(!fbConfigured()){$('#setupMsg').textContent='O Firebase deste app ainda não foi configurado. Use o modo demonstração por enquanto.';return}
   $('#setupMsg').textContent='Entrando…';
   try{await signIn()}catch(e){console.error(e);$('#setupMsg').textContent=e.message==='cancelado'?'':'Não consegui entrar: '+(e.message||e)}});
-$('#bDemo').addEventListener('click',()=>{demo=demoData();setDemo();showApp();setSync('· demonstração');banner('Modo demonstração: dados de exemplo, salvos só neste aparelho. Use “Sair” para voltar ao login.')});
+$('#bDemo').addEventListener('click',()=>{demo=demoData();setDemo();showApp();setSync('· demonstração');banner('Modo demonstração: dados de exemplo, só neste aparelho. Para sair: Ajustes → Sair.')});
 $('#bOut').addEventListener('click',async()=>{
   const ok=await ask('Sair',`<p>${demo?'Sair do modo demonstração? Os dados de exemplo são apagados.':'Sair da conta '+esc(user?.email||'')+' neste aparelho? As pesagens continuam salvas no Firebase.'}</p>`,'Sair');
   if(!ok)return;
@@ -596,7 +686,7 @@ async function checkUpdate(){
   try{const r=await fetch('https://api.github.com/repos/marcelom1/academia-app/releases/latest',{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
     if(!r.ok)return; const j=await r.json(), a=(j.assets||[]).find(x=>x.name.endsWith('.apk'));
     updInfo=a&&verNum(j.tag_name)>verNum(Android.version())?{ver:j.tag_name,url:a.url}:null;
-    $('#upd').style.display=updInfo?'block':'none'; if(updInfo)$('#updV').textContent='('+updInfo.ver+')';
+    $('#upd').style.display=updInfo?'block':'none';$('#updDot').hidden=!updInfo; if(updInfo)$('#updV').textContent='('+updInfo.ver+')';
   }catch(e){}
 }
 $('#bUpd').addEventListener('click',()=>{if(!updInfo)return;
@@ -605,10 +695,11 @@ $('#bUpd').addEventListener('click',()=>{if(!updInfo)return;
 window.onUpdateProgress=p=>{$('#updMsg').textContent=p<100?`Baixando… ${p}%`:'Baixado! Na tela do Android, toque em “Atualizar” (ou “Instalar”).'};
 window.onUpdateError=m=>{$('#updMsg').textContent='Não consegui baixar ('+m+'). Tente de novo com internet.'};
 window.onAndroidResume=()=>{checkUpdate();if(!document.body.classList.contains('setup'))render()};
-window.onAndroidBack=()=>{const d=$('#dlg');if(d.open){d.close('no');return true}return false};
+window.onAndroidBack=()=>{for(const d of document.querySelectorAll('dialog'))if(d.open){d.close('no');return true}
+  if(view!=='inicio'&&!document.body.classList.contains('setup')){go('inicio');return true}return false};
 
 (async()=>{
-  if(demo){setDemo();showApp();setSync('· demonstração');banner('Modo demonstração: dados de exemplo, salvos só neste aparelho. Use “Sair” para voltar ao login.');}
+  if(demo){setDemo();showApp();setSync('· demonstração');banner('Modo demonstração: dados de exemplo, só neste aparelho. Para sair: Ajustes → Sair.');}
   else if(!fbConfigured()) showLogin();
   else{
     try{await fbInit()}catch(e){console.error(e);showLogin('Não consegui carregar o Firebase. Confira a internet.');}
@@ -617,6 +708,7 @@ window.onAndroidBack=()=>{const d=$('#dlg');if(d.open){d.close('no');return true
   }
   try{window.Android&&typeof Android.ready==='function'&&Android.ready()}catch(e){}
   setTimeout(checkUpdate,1500);
+  try{if(isAndroidApp&&typeof Android.version==='function')$('#ver').textContent='App Android '+Android.version()}catch(e){}
 })();
 // "Reparar app" (Android) abre com ?repair=1: apaga a cópia guardada das telas e recarrega
 if(/[?&]repair=1/.test(location.search)&&navigator.serviceWorker){navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))).then(()=>caches.keys()).then(ks=>Promise.all(ks.map(k=>caches.delete(k)))).finally(()=>location.replace(location.pathname))}
