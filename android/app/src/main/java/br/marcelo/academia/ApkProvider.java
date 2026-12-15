@@ -1,4 +1,4 @@
-package br.marcelo.peso;
+package br.marcelo.academia;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
@@ -12,7 +12,7 @@ import java.io.FileNotFoundException;
 
 /** Entrega o APK baixado para o instalador do Android (sem depender de bibliotecas extras). */
 public class ApkProvider extends ContentProvider {
-    static File apkFile(android.content.Context c) { return new File(new File(c.getCacheDir(), "updates"), "pesagem.apk"); }
+    static File apkFile(android.content.Context c) { return new File(new File(c.getCacheDir(), "updates"), "academia.apk"); }
 
     @Override public boolean onCreate() { return true; }
     @Override public String getType(Uri uri) { return "application/vnd.android.package-archive"; }

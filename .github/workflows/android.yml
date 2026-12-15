@@ -29,11 +29,11 @@ jobs:
             echo "::error::Cadastre os Secrets ANDROID_KEYSTORE_B64 e ANDROID_KEYSTORE_PASSWORD (veja o README) e rode de novo."
             exit 1
           fi
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/peso.keystore"
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/academia.keystore"
       - name: Compilar
         working-directory: android
         env:
-          KEYSTORE_FILE: ${{ runner.temp }}/peso.keystore
+          KEYSTORE_FILE: ${{ runner.temp }}/academia.keystore
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: gradle assembleRelease --no-daemon
       - name: Publicar release com o APK
@@ -41,7 +41,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           V="1.0.${{ github.run_number }}"
-          cp android/app/build/outputs/apk/release/app-release.apk Pesagem.apk
-          gh release create "v$V" Pesagem.apk \
-            --title "Pesagem Android $V" \
-            --notes "Baixe o Pesagem.apk abaixo e instale no celular." --latest
+          cp android/app/build/outputs/apk/release/app-release.apk Academia.apk
+          gh release create "v$V" Academia.apk \
+            --title "Academia Android $V" \
+            --notes "Baixe o Academia.apk abaixo e instale no celular." --latest

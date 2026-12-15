@@ -1,7 +1,9 @@
 # Instruções para o Claude
 
+- O app se chama **Academia** (antes "Diário de pesagem"). A pesagem semanal é a primeira parte; outras podem entrar depois.
 - O GitHub Pages publica o `main`; é assim que a mudança chega aos celulares.
-- Ao mudar arquivos das telas, aumente a versão do cache em `sw.js` (`peso-vN`) para os celulares pegarem a atualização.
-- Os dados ficam no Firebase (projeto `peso-dados`). O repositório `peso-dados` está aposentado:
+- Ao mudar arquivos das telas, aumente a versão do cache em `sw.js` (`academia-vN`) para os celulares pegarem a atualização.
+- Os dados ficam no Firebase (projeto `academia-dados`). O repositório `academia-dados` está aposentado:
   só guarda a cópia do dia da migração e a chave do APK. Não editar o `data.json`.
-- O app Android fica em `android/`; cada mudança nela gera um APK nas Releases deste repositório.
+- O app Android fica em `android/` (pacote `br.marcelo.academia`); cada mudança nela gera um APK nas Releases deste repositório.
+- A chave do APK tem o alias `peso` (foi criada com o nome antigo); não trocar, senão as atualizações não instalam por cima.

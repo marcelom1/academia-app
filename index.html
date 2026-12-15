@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Diário de pesagem</title>
+<title>Academia</title>
 <meta name="theme-color" content="#141517">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Pesagem">
+<meta name="apple-mobile-web-app-title" content="Academia">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -85,7 +85,7 @@ body.setup #setup{display:block}body.setup .app{display:none}
 <body>
 <div id="banner"></div>
 <section id="setup" class="band">
-  <h1>Diário de pesagem</h1>
+  <h1>Academia</h1>
   <p class="sub">Entre com a sua conta Google. Só as contas liberadas veem e gravam as pesagens.</p>
   <div class="row" style="margin-top:20px"><button class="pri" type="button" id="bLogin">Entrar com Google</button><button type="button" id="bDemo" class="ghost">Só testar (modo demonstração)</button></div>
   <p class="note warn" id="setupMsg"></p>
@@ -93,7 +93,7 @@ body.setup #setup{display:block}body.setup .app{display:none}
 <div class="app">
 <header class="band"><div class="wrap">
   <div class="top">
-    <h1>Diário de pesagem <span id="sync"></span></h1>
+    <h1>Academia <span id="sync"></span></h1>
     <div class="tabs" id="tabs"></div>
   </div>
   <div class="read">
@@ -296,14 +296,14 @@ function flash(t){$('#addMsg').textContent=t;clearTimeout(flash.t);flash.t=setTi
 // Sem internet o próprio Firestore guarda as gravações e envia quando a conexão voltar.
 // O modo demonstração não usa o Firebase: os dados ficam só neste aparelho.
 const FIREBASE_CONFIG = {
-  apiKey: 'AIzaSyApKhiWzmeIqL2kvsR2HhhWXxcbH8sjQuw',
-  authDomain: 'peso-dados.firebaseapp.com',
-  projectId: 'peso-dados',
-  storageBucket: 'peso-dados.firebasestorage.app',
-  messagingSenderId: '234180473065',
-  appId: '1:234180473065:web:d47d59518f46bb9c9d4078',
+  apiKey: 'AIzaSyDd4IFnxwaYRzQiD6yPTyYWL7sxFRf5K-8',
+  authDomain: 'academia-dados.firebaseapp.com',
+  projectId: 'academia-dados',
+  storageBucket: 'academia-dados.firebasestorage.app',
+  messagingSenderId: '530101646837',
+  appId: '1:530101646837:web:357f1537235acada6edcbc',
 };
-const GOOGLE_WEB_CLIENT_ID = '234180473065-bhopstarmpo7ek938720tn7i2aj2m412.apps.googleusercontent.com';   // login nativo no app Android
+const GOOGLE_WEB_CLIENT_ID = '';   // login nativo no app Android
 const fbConfigured = () => !/^COLE/.test(FIREBASE_CONFIG.apiKey);
 const isAndroidApp = !!window.Android;
 const J=(k,d)=>{try{const v=localStorage.getItem('peso_'+k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -457,9 +457,9 @@ $('#bOut').addEventListener('click',async()=>{
   if(!ok)return;
   if(demo){demo=null;try{localStorage.removeItem('peso_demo')}catch(e){};location.reload();return}
   stop();try{await fb.signOut(fbAuth)}catch(e){};location.reload()});
-// backup: um arquivo JSON {profiles, weighs}; também aceita o data.json antigo do repositório peso-dados
-function backupObj(){return {app:'peso',version:2,exportedAt:new Date().toISOString(),profiles:profiles.map(({id,name,goal,order,email})=>({id,name,goal,order,email})),weighs:weighs.map(({p,d,kg,at})=>({p,d,kg,at}))}}
-$('#bBak').addEventListener('click',()=>{const name='pesagens-'+todayStr()+'.json', t=JSON.stringify(backupObj(),null,1);
+// backup: um arquivo JSON {profiles, weighs}; também aceita o data.json antigo do repositório academia-dados (ex-peso-dados)
+function backupObj(){return {app:'academia',version:2,exportedAt:new Date().toISOString(),profiles:profiles.map(({id,name,goal,order,email})=>({id,name,goal,order,email})),weighs:weighs.map(({p,d,kg,at})=>({p,d,kg,at}))}}
+$('#bBak').addEventListener('click',()=>{const name='academia-'+todayStr()+'.json', t=JSON.stringify(backupObj(),null,1);
   if(isAndroidApp&&typeof Android.saveFile==='function'){window.onFileSaved=ok=>{if(ok!==null)flash(ok?'Backup salvo.':'Não consegui salvar o backup.')};Android.saveFile(name,t);return}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download=name;a.click()});
 $('#bRest').addEventListener('click',()=>$('#fRest').click());
@@ -477,14 +477,14 @@ const verNum=v=>+((String(v).match(/(\d+)\s*$/)||[0,0])[1]);
 let updInfo=null;
 async function checkUpdate(){
   if(!isAndroidApp||typeof Android.version!=='function') return;
-  try{const r=await fetch('https://api.github.com/repos/marcelom1/peso-app/releases/latest',{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
+  try{const r=await fetch('https://api.github.com/repos/marcelom1/academia-app/releases/latest',{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
     if(!r.ok)return; const j=await r.json(), a=(j.assets||[]).find(x=>x.name.endsWith('.apk'));
     updInfo=a&&verNum(j.tag_name)>verNum(Android.version())?{ver:j.tag_name,url:a.url}:null;
     $('#upd').style.display=updInfo?'block':'none'; if(updInfo)$('#updV').textContent='('+updInfo.ver+')';
   }catch(e){}
 }
 $('#bUpd').addEventListener('click',()=>{if(!updInfo)return;
-  if(!Android.canInstall()){$('#updMsg').textContent='Primeiro ative “Permitir desta fonte” para o Pesagem na tela que vai abrir. Depois volte e toque em Atualizar de novo.';Android.openInstallPermission();return}
+  if(!Android.canInstall()){$('#updMsg').textContent='Primeiro ative “Permitir desta fonte” para o Academia na tela que vai abrir. Depois volte e toque em Atualizar de novo.';Android.openInstallPermission();return}
   $('#updMsg').textContent='Baixando… 0%';Android.installUpdate(updInfo.url,'')});
 window.onUpdateProgress=p=>{$('#updMsg').textContent=p<100?`Baixando… ${p}%`:'Baixado! Na tela do Android, toque em “Atualizar” (ou “Instalar”).'};
 window.onUpdateError=m=>{$('#updMsg').textContent='Não consegui baixar ('+m+'). Tente de novo com internet.'};

@@ -3,10 +3,10 @@ plugins { id 'com.android.application' }
 def buildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
 
 android {
-    namespace 'br.marcelo.peso'
+    namespace 'br.marcelo.academia'
     compileSdk 34
     defaultConfig {
-        applicationId 'br.marcelo.peso'
+        applicationId 'br.marcelo.academia'
         minSdk 26
         targetSdk 34
         versionCode buildNumber
@@ -15,9 +15,9 @@ android {
     signingConfigs {
         release {
             // A chave fica nos Secrets do GitHub (este repositório é público); o workflow grava o arquivo antes de compilar
-            storeFile file(System.getenv('KEYSTORE_FILE') ?: 'peso.keystore')
+            storeFile file(System.getenv('KEYSTORE_FILE') ?: 'academia.keystore')
             storePassword System.getenv('KEYSTORE_PASSWORD')
-            keyAlias 'peso'
+            keyAlias 'peso'   // a chave foi criada quando o app se chamava Pesagem
             keyPassword System.getenv('KEYSTORE_PASSWORD')
         }
     }

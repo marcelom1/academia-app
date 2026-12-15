@@ -1,6 +1,6 @@
 {
- "name": "Diário de pesagem",
- "short_name": "Pesagem",
+ "name": "Academia",
+ "short_name": "Academia",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",

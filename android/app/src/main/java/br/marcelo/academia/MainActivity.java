@@ -1,4 +1,4 @@
-package br.marcelo.peso;
+package br.marcelo.academia;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -21,12 +21,12 @@ import java.net.URL;
 import org.json.JSONObject;
 
 /**
- * App Android do Diário de pesagem, no mesmo modelo do app de finanças:
+ * App Android do Academia, no mesmo modelo do app de finanças:
  * as telas vêm do GitHub Pages (atualizam sem reinstalar), o login com Google é pela janela nativa
- * e o próprio app baixa e instala as novas versões publicadas nas Releases do peso-app.
+ * e o próprio app baixa e instala as novas versões publicadas nas Releases do academia-app.
  */
 public class MainActivity extends Activity {
-    static final String BASE = "https://marcelom1.github.io/peso-app/";
+    static final String BASE = "https://marcelom1.github.io/academia-app/";
     private static final int PICK_FILE = 1, SAVE_FILE = 2;
     static final int BG = 0xFF141517;
 
@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setUserAgentString(s.getUserAgentString() + " PesagemAndroid/" + version());
+        s.setUserAgentString(s.getUserAgentString() + " AcademiaAndroid/" + version());
         web.addJavascriptInterface(new Bridge(), "Android");
 
         web.setWebViewClient(new WebViewClient() {
@@ -225,7 +225,7 @@ public class MainActivity extends Activity {
         js("window.onGoogleToken && onGoogleToken(" + (token == null ? "null" : JSONObject.quote(token)) + ", " + (err == null ? "null" : JSONObject.quote(err)) + ")");
     }
 
-    /** Baixa o APK novo do Release (peso-app é público) e abre o instalador do Android. */
+    /** Baixa o APK novo do Release (academia-app é público) e abre o instalador do Android. */
     private void doUpdate(String assetUrl) {
         HttpURLConnection c = null;
         try {
@@ -252,7 +252,7 @@ public class MainActivity extends Activity {
                     if (total > 0) { int p = (int) (done * 99 / total); if (p != last) { last = p; js("window.onUpdateProgress && onUpdateProgress(" + p + ")"); } }
                 }
             }
-            Uri uri = Uri.parse("content://" + getPackageName() + ".apk/Pesagem.apk");
+            Uri uri = Uri.parse("content://" + getPackageName() + ".apk/Academia.apk");
             Intent install = new Intent(Intent.ACTION_VIEW)
                     .setDataAndType(uri, "application/vnd.android.package-archive")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
