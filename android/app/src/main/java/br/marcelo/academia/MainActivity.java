@@ -47,8 +47,18 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(BG);
         setContentView(root);
         createWeb();
+        // depois de instalar um APK novo, começa com o cache das telas limpo (uma vez)
+        android.content.SharedPreferences pr = getSharedPreferences("app", MODE_PRIVATE);
+        if (!version().equals(pr.getString("ver", ""))) {
+            try { web.clearCache(true); } catch (Exception ignored) { }
+            pr.edit().putString("ver", version()).apply();
+        }
         load(BASE);
     }
+
+    private long pausedAt = 0;
+    @Override
+    protected void onPause() { super.onPause(); pausedAt = System.currentTimeMillis(); }
 
     /** Carrega a página e arma o detector de travamento (12s sem a página dizer "estou pronta"). */
     private void load(String url) {
@@ -147,6 +157,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // mais de 30 min em segundo plano: recarrega para pegar a versão nova das telas
+        if (pageReady && pausedAt > 0 && System.currentTimeMillis() - pausedAt > 30 * 60_000L) { load(BASE); return; }
         if (pageReady) web.evaluateJavascript("window.onAndroidResume && onAndroidResume()", null);
     }
 

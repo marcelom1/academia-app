@@ -694,7 +694,7 @@ $('#bUpd').addEventListener('click',()=>{if(!updInfo)return;
   $('#updMsg').textContent='Baixando… 0%';Android.installUpdate(updInfo.url,'')});
 window.onUpdateProgress=p=>{$('#updMsg').textContent=p<100?`Baixando… ${p}%`:'Baixado! Na tela do Android, toque em “Atualizar” (ou “Instalar”).'};
 window.onUpdateError=m=>{$('#updMsg').textContent='Não consegui baixar ('+m+'). Tente de novo com internet.'};
-window.onAndroidResume=()=>{checkUpdate();if(!document.body.classList.contains('setup'))render()};
+window.onAndroidResume=()=>{checkUpdate();checkScreens();if(!document.body.classList.contains('setup'))render()};
 window.onAndroidBack=()=>{for(const d of document.querySelectorAll('dialog'))if(d.open){d.close('no');return true}
   if(view!=='inicio'&&!document.body.classList.contains('setup')){go('inicio');return true}return false};
 
@@ -708,11 +708,20 @@ window.onAndroidBack=()=>{for(const d of document.querySelectorAll('dialog'))if(
   }
   try{window.Android&&typeof Android.ready==='function'&&Android.ready()}catch(e){}
   setTimeout(checkUpdate,1500);
-  try{if(isAndroidApp&&typeof Android.version==='function')$('#ver').textContent='App Android '+Android.version()}catch(e){}
+  try{if(isAndroidApp&&typeof Android.version==='function')addVer('app Android '+Android.version())}catch(e){}
 })();
 // "Reparar app" (Android) abre com ?repair=1: apaga a cópia guardada das telas e recarrega
 if(/[?&]repair=1/.test(location.search)&&navigator.serviceWorker){navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))).then(()=>caches.keys()).then(ks=>Promise.all(ks.map(k=>caches.delete(k)))).finally(()=>location.replace(location.pathname))}
-else if('serviceWorker' in navigator&&location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+else if('serviceWorker' in navigator&&location.protocol==='https:'){
+  // quando uma versão nova das telas é instalada, recarrega sozinho (sem precisar fechar o app)
+  const had=!!navigator.serviceWorker.controller; let reloading=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloading&&!document.querySelector('dialog[open]')){reloading=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+}
+function addVer(t){const e=$('#ver');e.textContent=e.textContent?e.textContent+' · '+t:'Versão: '+t}
+function checkScreens(){navigator.serviceWorker?.getRegistration().then(r=>r&&r.update()).catch(()=>{})}
+setInterval(checkScreens,30*60e3);
+window.caches?.keys().then(ks=>{const k=ks.find(x=>/^academia-v/.test(x));if(k)addVer('telas '+k.replace('academia-',''))}).catch(()=>{});
 }
 </script>
 </body>
