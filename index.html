@@ -212,6 +212,17 @@ body.setup #setup{display:block}body.setup .app{display:none}
     <p class="note" style="margin:0 4px 10px">Vale para o app todo, seja qual for a pessoa escolhida.</p>
     <div class="set"><button type="button" class="lnk" id="bNew">Adicionar outra pessoa</button></div>
 
+    <h3>Compartilhar o app</h3>
+    <div class="panel">
+      <p style="margin:0">Mande o link para quem vai usar o Academia com você. A pessoa instala o app no Android (ou abre o site no iPhone e no computador) e entra com a conta Google dela.</p>
+      <div class="row">
+        <button type="button" class="pri" id="shBtn">Compartilhar</button>
+        <button type="button" id="shWa">WhatsApp</button>
+        <button type="button" id="shCopy">Copiar</button>
+      </div>
+      <p class="note">Só entram as contas Google liberadas no banco de dados. Para liberar uma conta nova, peça ao Claude.</p>
+    </div>
+
     <div id="hcBox" hidden>
       <h3>Samsung Health deste celular</h3>
       <div class="panel">
@@ -729,6 +740,26 @@ $('#bDelP').addEventListener('click',async()=>{const P=prof();if(!P)return;
   if(!ok)return;
   if(n&&$('#nConf').value.trim().toLowerCase()!==P.name.trim().toLowerCase()){flash('O nome não confere. Nada foi apagado.');return}
   try{await delP(P.id);cur=profiles.find(p=>p.id!==P.id)?.id||null;localSet('pid',cur||'');render();flash('Perfil '+P.name+' apagado.')}catch(er){fail(er)}});
+// ---- compartilhar o app
+const APK_URL='https://github.com/marcelom1/academia-app/releases/latest/download/Academia.apk';
+const SITE_URL='https://marcelom1.github.io/academia-app/';
+const shareText=()=>`Instala o Academia, o app que a gente usa para anotar as pesagens 💪
+
+Android: baixe o app neste link e abra o arquivo (se o celular pedir, permita instalar apps desta fonte):
+${APK_URL}
+
+iPhone ou computador: abra o site
+${SITE_URL}
+
+Depois é só entrar com a sua conta Google.`;
+async function copyShare(){try{await navigator.clipboard.writeText(shareText());flash('Mensagem copiada. Agora é só colar na conversa.')}
+  catch(e){await ask('Copie a mensagem',`<textarea readonly style="min-height:260px">${esc(shareText())}</textarea>`)}}
+$('#shBtn').addEventListener('click',async()=>{
+  if(isAndroidApp&&typeof Android.share==='function'){Android.share(shareText());return}
+  if(navigator.share){try{await navigator.share({title:'Academia',text:shareText()});return}catch(e){if(e.name==='AbortError')return}}
+  copyShare()});
+$('#shWa').addEventListener('click',()=>{location.href='https://wa.me/?text='+encodeURIComponent(shareText())});
+$('#shCopy').addEventListener('click',copyShare);
 $('#bImpOpen').addEventListener('click',()=>{parse();$('#dImp').showModal()});
 $('#bCopy').addEventListener('click',async()=>{const t=mine().map(w=>br(w.d)+' -'+(w.kg!=null?' peso '+kg(w.kg):'')+(w.cintura!=null?' cintura '+cmFmt(w.cintura):'')+(w.obs?' ('+w.obs+')':'')).join('\n');
   try{await navigator.clipboard.writeText(t);flash('Histórico copiado.')}catch(e){await ask('Copie o texto',`<textarea readonly style="min-height:240px">${esc(t)}</textarea>`)}});
