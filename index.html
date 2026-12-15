@@ -65,6 +65,15 @@ svg text{font:12px Geist,system-ui,sans-serif;fill:var(--mut)}
 .stats div{background:var(--card);border-radius:14px;padding:12px 14px}
 .stats b{display:block;font-size:22px;font-weight:500;font-variant-numeric:tabular-nums}
 .stats div>span{font-size:13px;color:var(--mut);line-height:1.3;display:block}
+.ins{margin-top:8px}
+.ins h2{font-size:16px;margin-bottom:6px;color:var(--mut);font-weight:500}
+.ins .lead{font-size:20px;font-weight:500;line-height:1.3}
+.ins ul{list-style:none;margin:10px 0 0;padding:0;font-variant-numeric:tabular-nums}
+.ins li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--rule);font-size:15px}
+.ins li span:last-child{color:var(--mut)}
+.scale{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:12px 0 4px;position:relative}
+.scale i{flex:1}.scale .mk{position:absolute;top:-4px;width:4px;height:16px;border-radius:2px;background:var(--ink);transform:translateX(-2px)}
+.scl{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
 /* histórico */
 .hl{list-style:none;margin:0;padding:0;background:var(--card);border-radius:16px;overflow:hidden}
 .hl li{border-bottom:1px solid var(--rule)}.hl li:last-child{border:0}
@@ -150,6 +159,7 @@ body.setup #setup{display:block}body.setup .app{display:none}
     <svg id="ch" role="img" aria-label="Gráfico da evolução do peso"></svg>
   </div>
   <div class="stats" id="stats"></div>
+  <div id="extra"></div>
 </section>
 
 <section class="view wrap" id="v-hist">
@@ -175,7 +185,11 @@ body.setup #setup{display:block}body.setup .app{display:none}
   <h3 id="hProf">Perfil</h3>
   <form id="fProf" class="panel fl">
     <div><label for="pName">Nome</label><input id="pName" maxlength="30" autocomplete="off"></div>
-    <div><label for="pGoal">Meta de peso (kg, opcional)</label><input id="pGoal" inputmode="decimal" placeholder="64,00" autocomplete="off"></div>
+    <div class="grid2">
+      <div><label for="pGoal">Meta de peso (kg)</label><input id="pGoal" inputmode="decimal" placeholder="opcional" autocomplete="off"></div>
+      <div><label for="pAlt">Altura (cm)</label><input id="pAlt" inputmode="decimal" placeholder="opcional" autocomplete="off"></div>
+    </div>
+    <p class="note" style="margin-top:4px">Com a meta o app prevê quando você chega nela; com a altura calcula a relação cintura/altura.</p>
     <div><label for="pMail">Conta Google de quem usa este perfil (opcional)</label><input id="pMail" type="email" autocapitalize="off" autocomplete="off">
       <p class="note">Com a conta preenchida, o app abre neste perfil para essa pessoa e o widget mostra o peso dela.</p></div>
     <button class="pri" type="submit">Salvar perfil</button>
@@ -293,7 +307,7 @@ function render(){
   if(!all.length){
     $('#cur').innerHTML='–<small>kg</small>';
     $('#curSub').textContent=loaded?(cur?'Nenhuma pesagem ainda. Toque em “+ Nova pesagem” ou importe do bloco de notas em Ajustes.':'Crie um perfil em Ajustes.'):'Carregando…';
-    $('#stats').innerHTML='';renderList();
+    $('#stats').innerHTML='';$('#extra').innerHTML='';renderList();
     draw();renderSummary();return;
   }
   const last=all[all.length-1], prev=all[all.length-2];
@@ -309,15 +323,16 @@ function render(){
   const win=all.filter(w=>toDate(w.d).getTime()>=from);
   const vals=win.map(w=>w.kg), mn=Math.min(...vals), mx=Math.max(...vals);
   const avg4=all.slice(-4).reduce((s,w)=>s+w.kg,0)/Math.min(4,all.length);
-  const ch=last.kg-win[0].kg;
-  const goal=P&&P.goal;
+  const ch=last.kg-win[0].kg, lt=toDate(last.d).getTime();
+  const r=rate(all,lt), r0=rate(all,lt-RATE_DAYS*DAY);
   const items=[
-    [`<span class="${ch>0?'up':ch<0?'dn':''}">${sg(ch)}</span>`,`variação no período (desde ${brShort(win[0].d)})`],
+    r?[`<span class="${cls(r.wk)}">${sg(r.wk)}</span> <small style="font-size:14px;color:var(--mut)">kg/sem</small>`,`ritmo nas últimas 8 semanas`+(r0?` (antes: ${sg(r0.wk)})`:'')]:[String(all.length),'pesagens registradas'],
+    [`<span class="${cls(ch)}">${sg(ch)}</span>`,`variação no período (desde ${brShort(win[0].d)})`],
     [esc(kg(avg4)),'média das últimas 4'],
     [esc(kg(mn))+' / '+esc(kg(mx)),'menor / maior no período'],
-    goal?[`${sg(last.kg-goal)}`,`até a meta de ${esc(kg(goal))} kg`]:[String(all.length),'pesagens registradas']
   ];
   $('#stats').innerHTML=items.map(i=>`<div><b>${i[0]}</b><span>${i[1]}</span></div>`).join('');
+  $('#extra').innerHTML=goalCard(P,all,r)+whtrCard(P,recs);
   renderList();
   renderSummary();
   draw();
@@ -337,7 +352,7 @@ function renderList(){
 }
 function renderProfile(){
   const P=prof(); $('#fProf').style.display=P?'':'none'; $('#hProf').textContent=P?'Perfil de '+P.name:'Perfil';
-  if(P&&document.activeElement?.closest('#fProf')==null){$('#pName').value=P.name;$('#pGoal').value=P.goal?kg(P.goal):'';$('#pMail').value=P.email||''}
+  if(P&&document.activeElement?.closest('#fProf')==null){$('#pName').value=P.name;$('#pGoal').value=P.goal?kg(P.goal):'';$('#pAlt').value=P.alt?cmFmt(P.alt):'';$('#pMail').value=P.email||''}
 }
 
 // ---- chart
@@ -398,7 +413,7 @@ function renderDuo(){
     const win=span?all.filter(w=>toDate(w.d).getTime()>=span.t0):all, ch=win.length?l.kg-win[0].kg:0;
     return `<div class="panel"><h2>${esc(P.name)}</h2><div class="dbig">${esc(kg(l.kg))}<small>kg</small></div>
       <p class="sub">Em ${br(l.d)}${d==null?'':` · <span class="delta ${d>0?'up':d<0?'dn':''}">${sg(d)} kg</span> desde a anterior`}<br>
-      No período: <span class="delta ${ch>0?'up':ch<0?'dn':''}">${sg(ch)} kg</span>${P.goal?` · meta ${esc(kg(P.goal))} kg (${sg(l.kg-P.goal)})`:''}</p>
+      No período: <span class="delta ${ch>0?'up':ch<0?'dn':''}">${sg(ch)} kg</span>${(rr=>rr?` · ritmo ${sg(rr.wk)} kg/sem`:'')(rate(all,toDate(l.d).getTime()))}${P.goal?` · meta ${esc(kg(P.goal))} kg (${sg(l.kg-P.goal)})`:''}</p>
       <svg class="dch" data-p="${esc(P.id)}" role="img" aria-label="Gráfico de ${esc(P.name)}"></svg></div>`}).join('');
   drawDuo();
 }
@@ -406,6 +421,57 @@ function drawDuo(){if(view!=='duo')return;const span=duoSpan();
   document.querySelectorAll('svg.dch').forEach(svg=>{const P=profiles.find(x=>x.id===svg.dataset.p);if(P)drawChart(svg,kgsOf(P.id),P.goal,span)})}
 const roDuo=new ResizeObserver(drawDuo); roDuo.observe($('#duoCards'));
 $('#duoRange').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;range=b.dataset.r;localSet('range',range);render()});
+
+// ---- ritmo semanal: reta dos mínimos quadrados nas últimas 8 semanas (ignora o sobe e desce de cada pesagem)
+const RATE_DAYS=56;
+function rate(all,endT,days=RATE_DAYS){
+  const pts=all.filter(w=>{const t=toDate(w.d).getTime();return t<=endT&&t>endT-days*DAY});
+  if(pts.length<3) return null;
+  const xs=pts.map(w=>(toDate(w.d).getTime()-endT)/DAY), ys=pts.map(w=>w.kg);
+  if(xs.at(-1)-xs[0]<Math.min(21,days*.4)) return null;
+  const n=xs.length, mx=xs.reduce((a,b)=>a+b)/n, my=ys.reduce((a,b)=>a+b)/n;
+  let sxy=0,sxx=0; for(let i=0;i<n;i++){sxy+=(xs[i]-mx)*(ys[i]-my);sxx+=(xs[i]-mx)**2}
+  const slope=sxy/sxx; return {wk:Math.round(slope*7*100)/100, day:slope, now:my-slope*mx};   // now = valor da reta hoje (fim do período)
+}
+const MESX=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const quando=t=>{const d=new Date(t);return MESX[d.getMonth()]+'/'+d.getFullYear()};
+// ---- previsão da meta, com etapas de 1 kg
+function goalCard(P,all,r){
+  if(!P) return '';
+  if(!P.goal) return `<div class="panel ins"><h2>Meta</h2><p class="note" style="margin:0">Defina uma meta de peso em Ajustes para ver quando você chega nela no ritmo atual.</p></div>`;
+  const g=P.goal, l=all.at(-1), lt=toDate(l.d).getTime();
+  let h=`<div class="panel ins"><h2>Meta: ${esc(kg(g))} kg</h2>`;
+  if(Math.abs(l.kg-g)<=.2) return h+`<div class="lead">Você está na meta 🎯</div><p class="note">Última pesagem ${esc(kg(l.kg))} kg.</p></div>`;
+  const falta=g-l.kg;
+  if(!r) return h+`<div class="lead">Faltam ${esc(kg(Math.abs(falta)))} kg</div><p class="note">A previsão aparece depois de algumas semanas de pesagens.</p></div>`;
+  // usa o ritmo das últimas 8 semanas; se estiver parado ou indo para o outro lado, tenta 6 meses e 1 ano
+  const ok=x=>x&&Math.abs(x.wk)>=.03&&x.day*(g-x.now)>0;
+  let per='das últimas 8 semanas';
+  if(!ok(r)){const r6=rate(all,lt,182), r12=rate(all,lt,365);
+    if(ok(r6)){per='dos últimos 6 meses';r=r6} else if(ok(r12)){per='do último ano';r=r12}
+    else return h+`<div class="lead">Faltam ${esc(kg(Math.abs(falta)))} kg</div><p class="note">No ritmo das últimas 8 semanas (${sg(r.wk)} kg/sem) a tendência ainda não vai em direção à meta, então não dá para prever uma data.</p></div>`}
+  const diff=g-r.now;
+  const at=v=>lt+(v-r.now)/r.day*DAY, tg=at(g);
+  if((tg-lt)/DAY>5*365) return h+`<div class="lead">Faltam ${esc(kg(Math.abs(falta)))} kg</div><p class="note">Nesse ritmo (${sg(r.wk)} kg/sem) levaria mais de 5 anos.</p></div>`;
+  const dir=Math.sign(diff), steps=[]; let v=dir<0?Math.floor(r.now):Math.ceil(r.now); if(v===r.now)v+=dir;
+  while(dir<0?v>g:v<g){steps.push(v);v+=dir} 
+  const li=steps.slice(0,3).map(x=>`<li><span>${esc(kg(x))} kg</span><span>${quando(at(x))}</span></li>`).join('')+`<li><span><b>${esc(kg(g))} kg (meta)</b></span><span>${quando(tg)}</span></li>`;
+  return h+`<div class="lead">Previsão: ${quando(tg)}</div><p class="note">Faltam ${esc(kg(Math.abs(falta)))} kg. Conta feita com o ritmo ${per} (${sg(r.wk)} kg/sem); muda conforme as próximas pesagens.</p><ul>${li}</ul></div>`;
+}
+// ---- cintura/altura (NICE NG246: abaixo de 0,50 saudável; 0,50–0,59 risco aumentado; 0,60+ risco maior)
+const alt=t=>{const v=parseFloat(String(t||'').trim().replace(',','.'));return isFinite(v)&&v>=100&&v<=230?Math.round(v*10)/10:null};
+const r2=n=>n.toFixed(2).replace('.',',');
+const whtrBand=x=>x<.5?['saudável','dn']:x<.6?['risco aumentado','up']:['risco maior','up'];
+function whtrCard(P,recs){
+  const cw=recs.filter(w=>w.cintura!=null); if(!P||!cw.length) return '';
+  if(!P.alt) return `<div class="panel ins"><h2>Cintura/altura</h2><p class="note" style="margin:0">Coloque sua altura em Ajustes para ver a relação cintura/altura, um bom indicador de saúde.</p></div>`;
+  const l=cw.at(-1), x=l.cintura/P.alt, [bt,bc]=whtrBand(x), ideal=P.alt/2, pos=Math.max(0,Math.min(100,(x-.4)/.3*100));
+  const f=cw[0], fx=f.cintura/P.alt;
+  return `<div class="panel ins"><h2>Cintura/altura</h2><div class="lead">${r2(x)} · <span class="${bc}">${bt}</span></div>
+    <div class="scale" aria-hidden="true"><i style="background:var(--good)"></i><i style="background:#e0a100"></i><i style="background:var(--or2)"></i><span class="mk" style="left:${pos}%"></span></div>
+    <div class="scl"><span>0,40</span><span>0,50</span><span>0,60</span><span>0,70</span></div>
+    <p class="note">Cintura ${esc(cmFmt(l.cintura))} cm em ${br(l.d)} ÷ altura ${esc(cmFmt(P.alt))} cm. A recomendação é manter a cintura abaixo da metade da altura: ${esc(cmFmt(Math.round(ideal*10)/10))} cm para você.${cw.length>1?` Em ${mesAno(f.d)} era ${r2(fx)}.`:''}</p></div>`;
+}
 
 // ---- resumo: desde o início, mesmo mês do ano anterior e ano a ano
 const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
@@ -419,6 +485,9 @@ function renderSummary(){
   let h=`<div class="sumh"><div><b class="${cls(dd)}">${sg(dd)} kg</b><span>desde ${mesAno(f.d)}: ${esc(kg(f.kg))} → ${esc(kg(l.kg))} kg</span></div>`;
   if(cw.length>1){const a=cw[0],b=cw.at(-1),dc=b.cintura-a.cintura;
     h+=`<div><b class="${cls(dc)}">${dc>0?'+':dc<0?'−':'±'}${esc(cmFmt(Math.abs(Math.round(dc*10)/10)))} cm</b><span>cintura desde ${mesAno(a.d)}: ${esc(cmFmt(a.cintura))} → ${esc(cmFmt(b.cintura))} cm</span></div>`}
+  const P=prof();
+  if(P?.alt&&cw.length){const a=cw[0].cintura/P.alt,b=cw.at(-1).cintura/P.alt,[bt,bc]=whtrBand(b);
+    h+=`<div><b class="${bc}">${r2(b)}</b><span>cintura/altura (${bt})${cw.length>1?`; era ${r2(a)} em ${mesAno(cw[0].d)}`:''}</span></div>`}
   const ym=l.d.slice(0,7), py=(+ym.slice(0,4)-1)+ym.slice(4), now=all.filter(w=>w.d.startsWith(ym)), bef=all.filter(w=>w.d.startsWith(py));
   if(bef.length){const dm=avgOf(now)-avgOf(bef);
     h+=`<div><b class="${cls(dm)}">${sg(dm)} kg</b><span>média de ${MES[+ym.slice(5)-1]}: ${esc(kg(avgOf(now)))} kg agora, ${esc(kg(avgOf(bef)))} kg em ${py.slice(0,4)}</span></div>`}
@@ -555,7 +624,7 @@ async function delW(id){
   fb.deleteDoc(fb.doc(fbDb,'pesagens',id)).catch(fbErr);
 }
 async function saveP(p){
-  const o={name:p.name,order:p.order??profiles.length,...(p.goal?{goal:p.goal}:{}),...(p.email?{email:p.email}:{})};
+  const o={name:p.name,order:p.order??profiles.length,...(p.goal?{goal:p.goal}:{}),...(p.alt?{alt:p.alt}:{}),...(p.email?{email:p.email}:{})};
   if(demo){const i=demo.profiles.findIndex(x=>x.id===p.id);if(i>=0)demo.profiles[i]={id:p.id,...o};else demo.profiles.push({id:p.id,...o});setDemo();return}
   fb.setDoc(fb.doc(fbDb,'perfis',p.id),o).catch(fbErr);
 }
@@ -590,10 +659,11 @@ $('#eDel').addEventListener('click',async()=>{if(!editing)return;const w=editing
 
 // ---- perfil
 $('#fProf').addEventListener('submit',async e=>{e.preventDefault();const P=prof();if(!P)return;
-  const n=$('#pName').value.trim(), rg=$('#pGoal').value.trim(), g=rg?num(rg):null, em=$('#pMail').value.trim();
+  const n=$('#pName').value.trim(), rg=$('#pGoal').value.trim(), g=rg?num(rg):null, em=$('#pMail').value.trim(), ra=$('#pAlt').value.trim(), al=ra?alt(ra):null;
+  if(ra&&!al){flash('Altura em cm, como 175.');return}
   if(!n){flash('Digite o nome.');return} if(rg&&!g){flash('Meta inválida. Use algo como 64,00.');return}
   document.activeElement?.blur();
-  try{await saveP({...P,name:n,goal:g,email:em||null});render();flash('Perfil salvo.')}catch(er){fail(er)}});
+  try{await saveP({...P,name:n,goal:g,alt:al,email:em||null});render();flash('Perfil salvo.')}catch(er){fail(er)}});
 $('#bNew').addEventListener('click',async()=>{
   const ok=await ask('Adicionar pessoa',`<label for="nName">Nome</label><input id="nName" maxlength="30">`,'Criar');
   const n=$('#nName').value.trim(); if(!ok||!n)return;
@@ -664,7 +734,7 @@ $('#bOut').addEventListener('click',async()=>{
   if(demo){demo=null;try{localStorage.removeItem('peso_demo')}catch(e){};location.reload();return}
   stop();try{await fb.signOut(fbAuth)}catch(e){};location.reload()});
 // backup: um arquivo JSON {profiles, weighs}; também aceita o data.json antigo do repositório academia-dados (ex-peso-dados)
-function backupObj(){return {app:'academia',version:2,exportedAt:new Date().toISOString(),profiles:profiles.map(({id,name,goal,order,email})=>({id,name,goal,order,email})),weighs:weighs.map(({p,d,kg,cintura,hora,obs,at})=>({p,d,kg,cintura,hora,obs,at}))}}
+function backupObj(){return {app:'academia',version:2,exportedAt:new Date().toISOString(),profiles:profiles.map(({id,name,goal,alt,order,email})=>({id,name,goal,alt,order,email})),weighs:weighs.map(({p,d,kg,cintura,hora,obs,at})=>({p,d,kg,cintura,hora,obs,at}))}}
 $('#bBak').addEventListener('click',()=>{const name='academia-'+todayStr()+'.json', t=JSON.stringify(backupObj(),null,1);
   if(isAndroidApp&&typeof Android.saveFile==='function'){window.onFileSaved=ok=>{if(ok!==null)flash(ok?'Backup salvo.':'Não consegui salvar o backup.')};Android.saveFile(name,t);return}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download=name;a.click()});
