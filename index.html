@@ -109,6 +109,9 @@ svg.dch{display:block;width:100%;height:200px;margin-top:12px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 textarea{min-height:180px;font-variant-numeric:tabular-nums;resize:vertical}
 #upd{border:2px solid var(--or)}
+.grp{margin-top:20px}
+.grph{font-size:22px;font-weight:600;margin:0 4px 2px}
+.grp+.grp{margin-top:36px;padding-top:24px;border-top:1px solid var(--rule)}
 /* menu de baixo */
 nav.tab{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--rule);padding-bottom:env(safe-area-inset-bottom)}
 nav.tab .wrap{display:flex;padding-inline:4px}
@@ -183,42 +186,53 @@ body.setup #setup{display:block}body.setup .app{display:none}
     <div class="row"><button class="pri" id="bUpd" type="button">Atualizar agora</button></div>
   </div>
 
-  <h3 id="hProf">Perfil</h3>
-  <form id="fProf" class="panel fl">
-    <div><label for="pName">Nome</label><input id="pName" maxlength="30" autocomplete="off"></div>
-    <div class="grid2">
-      <div><label for="pGoal">Meta de peso (kg)</label><input id="pGoal" inputmode="decimal" placeholder="opcional" autocomplete="off"></div>
-      <div><label for="pAlt">Altura (cm)</label><input id="pAlt" inputmode="decimal" placeholder="opcional" autocomplete="off"></div>
-    </div>
-    <p class="note" style="margin-top:4px">Com a meta o app prevê quando você chega nela; com a altura calcula a relação cintura/altura.</p>
-    <div><label for="pMail">Conta Google de quem usa este perfil (opcional)</label><input id="pMail" type="email" autocapitalize="off" autocomplete="off">
-      <p class="note">Com a conta preenchida, o app abre neste perfil para essa pessoa e o widget mostra o peso dela.</p></div>
-    <button class="pri" type="submit">Salvar perfil</button>
-  </form>
-  <div class="set" style="margin-top:8px"><button type="button" class="lnk" id="bNew">Adicionar outra pessoa</button><button type="button" class="lnk red" id="bDelP">Apagar perfil</button></div>
-
-  <div id="hcBox" hidden>
-    <h3>Samsung Health</h3>
-    <div class="panel">
-      <p style="margin:0" id="hcTxt">Traz a gordura corporal medida pelo relógio e manda as suas pesagens para o Samsung Health.</p>
-      <p class="note" id="hcMsg"></p>
-      <div class="row"><button type="button" class="pri" id="hcBtn">Conectar</button><button type="button" id="hcSyncBtn" hidden>Sincronizar agora</button><button type="button" id="hcSetBtn" hidden>Abrir Conexão Saúde</button></div>
+  <div class="grp">
+    <div class="grph" id="hProf">Gabriele</div>
+    <p class="note" style="margin:0 4px 10px">O que está aqui vale só para a pessoa escolhida no topo.</p>
+    <form id="fProf" class="panel fl">
+      <div><label for="pName">Nome</label><input id="pName" maxlength="30" autocomplete="off"></div>
+      <div class="grid2">
+        <div><label for="pGoal">Meta de peso (kg)</label><input id="pGoal" inputmode="decimal" placeholder="opcional" autocomplete="off"></div>
+        <div><label for="pAlt">Altura (cm)</label><input id="pAlt" inputmode="decimal" placeholder="opcional" autocomplete="off"></div>
+      </div>
+      <p class="note" style="margin-top:4px">Com a meta o app prevê quando a pessoa chega nela; com a altura calcula a relação cintura/altura.</p>
+      <div><label for="pMail">Conta Google de quem usa este perfil (opcional)</label><input id="pMail" type="email" autocapitalize="off" autocomplete="off">
+        <p class="note">Com a conta preenchida, o app abre neste perfil para essa pessoa, e o widget e o Samsung Health do celular dela usam este perfil.</p></div>
+      <button class="pri" type="submit">Salvar perfil</button>
+    </form>
+    <div class="set" style="margin-top:8px">
+      <button type="button" class="lnk" id="bImpOpen">Importar do bloco de notas</button>
+      <button type="button" class="lnk" id="bCopy">Copiar histórico como texto</button>
+      <button type="button" class="lnk red" id="bDelP">Apagar perfil</button>
     </div>
   </div>
 
-  <h3>Dados</h3>
-  <div class="set">
-    <button type="button" class="lnk" id="bImpOpen">Importar do bloco de notas</button>
-    <button type="button" class="lnk" id="bCopy">Copiar histórico como texto</button>
-    <button type="button" class="lnk" id="bBak">Baixar backup</button>
-    <button type="button" class="lnk" id="bRest">Restaurar backup</button>
-  </div>
-  <input type="file" id="fRest" accept=".json,application/json" hidden>
+  <div class="grp">
+    <div class="grph">Geral</div>
+    <p class="note" style="margin:0 4px 10px">Vale para o app todo, seja qual for a pessoa escolhida.</p>
+    <div class="set"><button type="button" class="lnk" id="bNew">Adicionar outra pessoa</button></div>
 
-  <h3>Conta</h3>
-  <div class="set">
-    <div class="note" id="who" style="margin:0"></div>
-    <button type="button" class="lnk red" id="bOut">Sair</button>
+    <div id="hcBox" hidden>
+      <h3>Samsung Health deste celular</h3>
+      <div class="panel">
+        <p style="margin:0" id="hcTxt">Traz a gordura corporal medida pelo relógio e manda as pesagens do dono do celular para o Samsung Health.</p>
+        <p class="note" id="hcMsg"></p>
+        <div class="row"><button type="button" class="pri" id="hcBtn">Conectar</button><button type="button" id="hcSyncBtn" hidden>Sincronizar agora</button><button type="button" id="hcSetBtn" hidden>Abrir Conexão Saúde</button></div>
+      </div>
+    </div>
+
+    <h3>Backup (todas as pessoas)</h3>
+    <div class="set">
+      <button type="button" class="lnk" id="bBak">Baixar backup</button>
+      <button type="button" class="lnk" id="bRest">Restaurar backup</button>
+    </div>
+    <input type="file" id="fRest" accept=".json,application/json" hidden>
+
+    <h3>Conta</h3>
+    <div class="set">
+      <div class="note" id="who" style="margin:0"></div>
+      <button type="button" class="lnk red" id="bOut">Sair</button>
+    </div>
   </div>
   <p class="note" id="ver" style="text-align:center;margin:24px 0"></p>
 </section>
@@ -362,7 +376,8 @@ function renderList(){
   $('#list').innerHTML=h+'</ul>';
 }
 function renderProfile(){
-  const P=prof(); $('#fProf').style.display=P?'':'none'; $('#hProf').textContent=P?'Perfil de '+P.name:'Perfil';
+  const P=prof(); $('#fProf').style.display=P?'':'none'; $('#hProf').textContent=P?P.name:'Perfil';
+  if(view==='ajustes')hcShow();
   $('#bDelP').style.display=P?'':'none'; if(P)$('#bDelP').textContent='Apagar perfil de '+P.name;
   if(P&&document.activeElement?.closest('#fProf')==null){$('#pName').value=P.name;$('#pGoal').value=P.goal?kg(P.goal):'';$('#pAlt').value=P.alt?cmFmt(P.alt):'';$('#pMail').value=P.email||''}
 }
@@ -732,8 +747,8 @@ function hcShow(){
   if(st==='update'){$('#hcBtn').textContent='Instalar Health Connect';$('#hcBtn').hidden=false;$('#hcSyncBtn').hidden=true;$('#hcMsg').textContent='Primeiro instale ou atualize o Health Connect na Play Store.';return}
   $('#hcBtn').hidden=!!on; $('#hcBtn').textContent='Conectar'; $('#hcSyncBtn').hidden=!on;
   if(!me){$('#hcMsg').textContent='Para sincronizar, coloque a sua conta Google no seu perfil (Perfil → Conta Google).';return}
-  if(on){const parts=[hcState.write?'manda as pesagens de '+me.name:'',hcState.fat?'traz a gordura corporal':''].filter(Boolean);
-    $('#hcTxt').textContent='Conectado: '+parts.join(' e ')+'.';
+  if(on){const parts=[hcState.write?'manda as pesagens':'',hcState.fat?'traz a gordura corporal do relógio':''].filter(Boolean);
+    $('#hcTxt').textContent=`Conectado ao perfil de ${me.name}, dono deste celular: ${parts.join(' e ')}.`+(cur&&cur!==me.id&&prof()?` Os dados de ${prof().name} não passam por aqui; cada pessoa conecta no próprio celular.`:'');
     $('#hcMsg').textContent=(last?'Última sincronização: '+new Date(last).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'. ':'')+(hcState.history===false&&hcState.fat?'O Android só libera as medições dos últimos 30 dias antes da conexão. ':'');}
   else $('#hcMsg').textContent='Depois de tocar em Conectar, marque as opções na tela do Android. No Samsung Health, ligue também: Configurações → Health Connect.';
 }
