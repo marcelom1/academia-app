@@ -437,7 +437,7 @@ function parseLine(s,lastY,thisY){
   r=r.replace(/\(([^)]*)\)/g,(_,t)=>{if(t.trim())obs.push(t.trim());return ' '});
   r=r.replace(/(\d{2,3}(?:\s*[.,]\s*\d{1,2})?)\s*cm\b(\s*(de\s+)?cintura)?/i,(_,v)=>{cintura=cm(v.replace(/\s/g,''));return ' '});
   if(cintura==null) r=r.replace(/cintura\s*:?\s*(\d{2,3}(?:[.,]\d{1,2})?)(\s*cm)?/i,(_,v)=>{cintura=cm(v);return ' '});
-  let pm=r.match(/peso\s*:?\s*(\d{2,3})(?:(\s*[,.]\s*|\s+)(\d{1,2}))?/i)||r.match(/(\d{2,3})(\s*[,.]\s*)(\d{1,2})/);
+  let pm=r.match(/peso\s*:?\s*(\d{2,3})(?:(\s*[,.]\s*|\s+)(\d{1,2}))?/i)||r.match(/(\d{2,3})(\s*[,.]\s*)(\d{1,2})/)||r.match(/(\d{2,3})(\s+)(\d{2})\b/);
   if(pm){const[,a,sep,b]=pm;k=num(a+(b?','+(b.length===1?b+'0':b):''));if(b&&!/[,.]/.test(sep))notes.push('espaço lido como vírgula')}
   if(k==null&&cintura==null) return null;
   return {d:y+'-'+pad(+mm)+'-'+pad(+dd),y,kg:k,cintura,hora,obs:obs.join('; ')||null,notes,src:s.trim()};
