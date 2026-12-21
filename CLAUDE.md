@@ -10,4 +10,5 @@
 - Samsung Health: o app Android fala com o Health Connect (`android/.../Health.kt`, em Kotlin; o resto é Java).
   Grava as pesagens do perfil de quem usa o celular (clientRecordId `academia_<perfil>_<data>`) e lê gordura
   corporal e metabolismo basal, que ficam nas pesagens como `gord` (%) e `tmb` (kcal/dia).
+  Também lê a atividade do relógio, guardada em `atividade/<perfil>_<data>` {steps, kcal, rhr, hrmin, vo2, ex:[{t,min,h}]}.
 - A biblioteca do Health Connect exige AGP 8.9.1+, compileSdk 36 e Gradle 8.11.1+ (no workflow também).
