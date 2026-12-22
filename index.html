@@ -83,6 +83,9 @@ table.wk th{font-weight:500;color:var(--mut);font-size:12px;text-align:right;pad
 table.wk td{text-align:right;padding:8px 4px;border-bottom:1px solid var(--rule);white-space:nowrap}
 table.wk th:first-child,table.wk td:first-child{text-align:left}
 table.wk tr:last-child td{border-bottom:0}
+.dots{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.dots .dot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-variant-numeric:tabular-nums;border:1.5px solid var(--rule);color:var(--mut)}
+.dots .dot.on{background:var(--or);border-color:var(--or);color:#fff;font-weight:600}
 /* histórico */
 .hl{list-style:none;margin:0;padding:0;background:var(--card);border-radius:16px;overflow:hidden}
 .hl li{border-bottom:1px solid var(--rule)}.hl li:last-child{border:0}
@@ -205,6 +208,11 @@ body.setup #setup{display:block}body.setup .app{display:none}
         <div><label for="pAlt">Altura (cm)</label><input id="pAlt" inputmode="decimal" placeholder="opcional" autocomplete="off"></div>
       </div>
       <p class="note" style="margin-top:4px">Com a meta o app prevê quando a pessoa chega nela; com a altura calcula a relação cintura/altura.</p>
+      <div class="grid2">
+        <div><label for="pTrw">Treinos por semana</label><input id="pTrw" inputmode="numeric" placeholder="3" autocomplete="off"></div>
+        <div><label for="pStp">Passos por dia</label><input id="pStp" inputmode="numeric" placeholder="5.000" autocomplete="off"></div>
+      </div>
+      <p class="note" style="margin-top:4px">Metas da constância (relógio): o app conta as semanas seguidas com os treinos e os dias com os passos.</p>
       <div><label for="pMail">Conta Google de quem usa este perfil (opcional)</label><input id="pMail" type="email" autocapitalize="off" autocomplete="off">
         <p class="note">Com a conta preenchida, o app abre neste perfil para essa pessoa, e o widget e o Samsung Health do celular dela usam este perfil.</p></div>
       <button class="pri" type="submit">Salvar perfil</button>
@@ -352,7 +360,7 @@ function render(){
   if(!all.length){
     $('#cur').innerHTML='–<small>kg</small>';
     $('#curSub').textContent=loaded?(cur?'Nenhuma pesagem ainda. Toque no botão + ou importe do bloco de notas em Ajustes.':'Crie um perfil em Ajustes.'):'Carregando…';
-    $('#stats').innerHTML='';$('#extra').innerHTML=P?weeksCard(P)+heartCard(P)+fatCard(recs):'';drawFat();drawHeart();renderList();
+    $('#stats').innerHTML='';$('#extra').innerHTML=P?streakCard(P)+weeksCard(P)+heartCard(P)+fatCard(recs):'';drawFat();drawHeart();renderList();
     draw();renderSummary();return;
   }
   const last=all[all.length-1], prev=all[all.length-2];
@@ -377,7 +385,7 @@ function render(){
     [esc(kg(mn))+' / '+esc(kg(mx)),'menor / maior no período'],
   ];
   $('#stats').innerHTML=items.map(i=>`<div><b>${i[0]}</b><span>${i[1]}</span></div>`).join('');
-  $('#extra').innerHTML=goalCard(P,all,r)+weeksCard(P)+heartCard(P)+fatCard(recs)+whtrCard(P,recs);
+  $('#extra').innerHTML=goalCard(P,all,r)+streakCard(P)+weeksCard(P)+heartCard(P)+fatCard(recs)+whtrCard(P,recs);
   drawFat();drawHeart();
   renderList();
   renderSummary();
@@ -400,7 +408,7 @@ function renderProfile(){
   const P=prof(); $('#fProf').style.display=P?'':'none'; $('#hProf').textContent=P?P.name:'Perfil';
   if(view==='ajustes')hcShow();
   $('#bDelP').style.display=P?'':'none'; if(P)$('#bDelP').textContent='Apagar perfil de '+P.name;
-  if(P&&document.activeElement?.closest('#fProf')==null){$('#pName').value=P.name;$('#pGoal').value=P.goal?kg(P.goal):'';$('#pAlt').value=P.alt?cmFmt(P.alt):'';$('#pMail').value=P.email||''}
+  if(P&&document.activeElement?.closest('#fProf')==null){$('#pName').value=P.name;$('#pGoal').value=P.goal?kg(P.goal):'';$('#pAlt').value=P.alt?cmFmt(P.alt):'';$('#pMail').value=P.email||'';$('#pTrw').value=P.trw||'';$('#pStp').value=P.stp?nf(P.stp):''}
 }
 
 // ---- chart
@@ -515,8 +523,33 @@ function fatCard(recs){
   const tm=recs.filter(w=>w.tmb!=null).at(-1);
   return `<div class="panel ins"><h2>Gordura corporal <small style="font-weight:400">· relógio</small></h2>
     <div class="lead">${pct(l.gord)}${win.length>1?` · <span class="${cls(ch)}">${ch>0?'+':ch<0?'−':'±'}${Math.abs(ch).toFixed(1).replace('.',',')} pontos</span> <small style="font-size:14px;color:var(--mut)">desde ${brShort(win[0].d)}</small>`:''}</div>
+    ${compBlock(recs,win[0].d)}
     <p class="note">Última medição em ${br(l.d)}.${tm?` Metabolismo basal: ${Math.round(tm.tmb).toLocaleString('pt-BR')} kcal/dia.`:''} Para comparar melhor, meça sempre nas mesmas condições (mesmo horário, antes do treino).</p>
     ${f.length>1?'<div class="ctip">Toque no gráfico para ver cada medição</div><svg class="dch" id="chFat" data-u="pct" role="img" aria-label="Gráfico da gordura corporal"></svg>':''}</div>`;
+}
+// separa o peso em gordura e massa magra (tudo que não é gordura: músculo, água, ossos)
+function compBlock(recs,from){
+  const ks=recs.filter(w=>w.kg!=null);
+  const pts=recs.filter(w=>w.gord!=null).map(w=>{let k=w.kg;
+    if(k==null){const t=toDate(w.d).getTime();let b=null;for(const x of ks){const dd=Math.abs(toDate(x.d).getTime()-t);if(dd<=3*DAY&&(!b||dd<b.dd))b={dd,kg:x.kg}}k=b?.kg}
+    return k?{d:w.d,kg:k,fat:k*w.gord/100,lean:k*(1-w.gord/100)}:null}).filter(Boolean);
+  if(!pts.length) return '';
+  const b=pts.at(-1), a=pts.find(p=>p.d>=from)||pts[0], kgf=v=>v.toFixed(1).replace('.',',');
+  const dkg=v=>(v>0?'+':v<0?'−':'±')+kgf(Math.abs(v))+' kg';
+  let h=`<table class="wk" style="margin-top:12px"><thead><tr><th></th><th>Gordura</th><th>Massa magra</th></tr></thead><tbody>
+    <tr><td>Agora</td><td>${kgf(b.fat)} kg</td><td>${kgf(b.lean)} kg</td></tr>`;
+  const span=(toDate(b.d)-toDate(a.d))/DAY;
+  if(a!==b&&span>=7){const df=b.fat-a.fat, dl=b.lean-a.lean;
+    h+=`<tr><td>Desde ${brShort(a.d)}</td><td class="${cls(df)}">${dkg(df)}</td><td class="${cls(-dl)}">${dkg(dl)}</td></tr></tbody></table>`;
+    const m=Math.abs(df)<0.3&&Math.abs(dl)<0.3?'Composição estável: as mudanças estão dentro da variação normal da medição.'
+      :df<0&&dl>=-0.2?'Ótimo: a gordura está caindo e a massa magra se mantém. É o que se espera de dieta com musculação.'
+      :df<0&&dl<0&&-dl>-df?'Mais da metade do que saiu foi massa magra. Proteína suficiente e o treino de força ajudam a segurar o músculo.'
+      :df<0?'A gordura caiu e um pouco da massa magra também. Vale manter a proteína e o treino de força.'
+      :dl>0&&df<=0.2?'A massa magra subiu sem ganhar gordura: sinal de ganho de músculo (ou de água, depois de treinos fortes).'
+      :df>0&&dl>0?'Peso subindo, com gordura e massa magra juntas.':'A gordura subiu. Olhe a tendência das próximas medições antes de concluir.';
+    h+=`<p class="note">${m} O relógio mede por bioimpedância, que varia com água e horário: confie mais na tendência do que numa medição só.</p>`;
+  } else h+=`</tbody></table><p class="note">Com mais uma medição daqui a uma semana ou mais, o app mostra quanto mudou de gordura e de massa magra.</p>`;
+  return h;
 }
 function drawFat(){const svg=document.getElementById('chFat');if(!svg||view!=='inicio')return;
   drawChart(svg,mine().filter(w=>w.gord!=null).map(w=>({d:w.d,kg:w.gord})),null)}
@@ -550,6 +583,34 @@ function weeksCard(P){
     <table class="wk"><thead><tr><th>Semana</th><th>Passos/dia</th><th>kcal ativas/dia</th><th>Treinos</th><th>Peso</th></tr></thead><tbody>${rows.join('')}</tbody></table>
     ${ex.length?`<h2 style="margin-top:16px">Últimos treinos</h2><ul>${ex.map(e=>`<li><span>${DIA[toDate(e.d).getDay()]} ${brShort(e.d).slice(0,5)} · ${esc(e.t)}</span><span>${hm(e.min)}</span></li>`).join('')}</ul>`:''}
     ${tl?`<p class="note">Últimas 4 semanas: ${tl}.</p>`:''}</div>`;
+}
+function weekDiff(ks,w0){const w1=addDays(w0,6), inw=ks.filter(w=>w.d>=w0&&w.d<=w1).at(-1), before=inw&&ks.filter(w=>w.d<w0).at(-1); return inw&&before?inw.kg-before.kg:null}
+function streakCard(P){
+  const as=actsOf(P.id); if(!as.length) return '';
+  const tw=P.trw||3, sg0=P.stp||5000, today=todayStr(), cw=monday(today), first=monday(as[0].d), ks=kgsOf(P.id);
+  const weeks=[]; for(let w=first;w<=cw;w=addDays(w,7)) weeks.push({w0:w,...weekStats(P.id,w)});
+  const thisW=weeks.at(-1), past=weeks.slice(0,-1);
+  let ws=0; for(let i=past.length-1;i>=0&&past[i].n>=tw;i--) ws++; if(thisW.n>=tw) ws++;
+  // passos: sequência de dias com a meta (hoje conta se já bateu)
+  const byD=Object.fromEntries(as.map(a=>[a.d,a.steps||0]));
+  let ds0=0, d=byD[today]>=sg0?today:addDays(today,-1); while(byD[d]>=sg0){ds0++;d=addDays(d,-1)}
+  const last7=[1,2,3,4,5,6,7].map(i=>addDays(today,-i)).filter(x=>x>=as[0].d), hit7=last7.filter(x=>byD[x]>=sg0).length;
+  const dots=weeks.slice(-8).map(w=>`<span class="dot${w.n>=tw?' on':''}" title="${brShort(w.w0)}">${w.n}</span>`).join('');
+  let h=`<div class="panel ins"><h2>Constância <small style="font-weight:400">· relógio</small></h2>
+    <div class="lead">${ws?`🔥 ${ws} semana${ws>1?'s':''} seguida${ws>1?'s':''}`:'Começando a sequência'} <small style="font-size:14px;color:var(--mut)">com ${tw}+ treinos</small></div>
+    <p class="note">Esta semana: <b>${thisW.n} de ${tw}</b> treino${tw>1?'s':''}${thisW.n>=tw?' ✓':` · falta${tw-thisW.n>1?'m':''} ${tw-thisW.n}`}.</p>
+    <div class="dots">${dots}</div><p class="note" style="margin-top:4px">Treinos por semana, das mais antigas para esta; em laranja, as que bateram a meta.</p>
+    <ul><li><span>Dias seguidos com ${nf(sg0)}+ passos</span><span>${ds0}</span></li>
+    <li><span>Últimos 7 dias com a meta de passos</span><span>${hit7} de ${last7.length}</span></li></ul>`;
+  // cruzamento com o peso: semanas completas com relógio e com pesagem
+  const full=past.map(w=>({...w,dk:weekDiff(ks,w.w0)})).filter(w=>w.days>=4&&w.dk!=null);
+  const avg=l=>l.reduce((s,w)=>s+w.dk,0)/l.length, kgw=v=>`<span class="${cls(v)}">${sg(v)} kg</span>`;
+  const A=full.filter(w=>w.n>=tw), B=full.filter(w=>w.n<tw), S=full.filter(w=>w.steps>=sg0), T=full.filter(w=>w.steps!=null&&w.steps<sg0);
+  const lines=[]; if(A.length>=3&&B.length>=3) lines.push(`<li><span>Semanas com ${tw}+ treinos (${A.length})</span><span>${kgw(avg(A))}/sem</span></li><li><span>Semanas com menos (${B.length})</span><span>${kgw(avg(B))}/sem</span></li>`);
+  if(S.length>=3&&T.length>=3) lines.push(`<li><span>Semanas com ${nf(sg0)}+ passos/dia (${S.length})</span><span>${kgw(avg(S))}/sem</span></li><li><span>Semanas abaixo (${T.length})</span><span>${kgw(avg(T))}/sem</span></li>`);
+  h+=lines.length?`<h2 style="margin-top:16px">E o peso?</h2><ul>${lines.join('')}</ul><p class="note">Variação média do peso de uma semana para a outra. Ajuda a ver o que funciona para você, mas não é prova: outras coisas mudam junto (comida, sono).</p>`
+    :`<p class="note">Com umas 8 semanas de relógio e pesagens, aparece aqui como o peso anda nas semanas com e sem a meta (hoje: ${full.length} semana${full.length===1?'':'s'}).</p>`;
+  return h+'</div>';
 }
 function heartSeries(id){const as=actsOf(id); const r=as.filter(a=>a.rhr); return r.length?{k:'rhr',l:r}:{k:'hrmin',l:as.filter(a=>a.hrmin)}}
 function heartCard(P){
@@ -756,7 +817,7 @@ async function saveActs(list){
   for(let i=0;i<docs.length;i+=400){const b=fb.writeBatch(fbDb);for(const o of docs.slice(i,i+400))b.set(fb.doc(fbDb,'atividade',o.p+'_'+o.d),o);b.commit().catch(fbErr)}
 }
 async function saveP(p){
-  const o={name:p.name,order:p.order??profiles.length,...(p.goal?{goal:p.goal}:{}),...(p.alt?{alt:p.alt}:{}),...(p.email?{email:p.email}:{})};
+  const o={name:p.name,order:p.order??profiles.length,...(p.goal?{goal:p.goal}:{}),...(p.alt?{alt:p.alt}:{}),...(p.email?{email:p.email}:{}),...(p.trw?{trw:p.trw}:{}),...(p.stp?{stp:p.stp}:{})};
   if(demo){const i=demo.profiles.findIndex(x=>x.id===p.id);if(i>=0)demo.profiles[i]={id:p.id,...o};else demo.profiles.push({id:p.id,...o});setDemo();return}
   fb.setDoc(fb.doc(fbDb,'perfis',p.id),o).catch(fbErr);
 }
@@ -793,9 +854,12 @@ $('#eDel').addEventListener('click',async()=>{if(!editing)return;const w=editing
 $('#fProf').addEventListener('submit',async e=>{e.preventDefault();const P=prof();if(!P)return;
   const n=$('#pName').value.trim(), rg=$('#pGoal').value.trim(), g=rg?num(rg):null, em=$('#pMail').value.trim(), ra=$('#pAlt').value.trim(), al=ra?alt(ra):null;
   if(ra&&!al){flash('Altura em cm, como 175.');return}
+  const rt=$('#pTrw').value.trim(), trw=rt?+rt:null, rs=$('#pStp').value.replace(/\D/g,''), stp=rs?+rs:null;
+  if(rt&&!(Number.isInteger(trw)&&trw>=1&&trw<=14)){flash('Treinos por semana: um número de 1 a 14.');return}
+  if(rs&&!(stp>=500&&stp<=50000)){flash('Passos por dia: algo como 6000.');return}
   if(!n){flash('Digite o nome.');return} if(rg&&!g){flash('Meta inválida. Use algo como 64,00.');return}
   document.activeElement?.blur();
-  try{await saveP({...P,name:n,goal:g,alt:al,email:em||null});render();flash('Perfil salvo.')}catch(er){fail(er)}});
+  try{await saveP({...P,name:n,goal:g,alt:al,email:em||null,trw,stp});render();flash('Perfil salvo.')}catch(er){fail(er)}});
 $('#bNew').addEventListener('click',async()=>{
   const ok=await ask('Adicionar pessoa',`<label for="nName">Nome</label><input id="nName" maxlength="30">`,'Criar');
   const n=$('#nName').value.trim(); if(!ok||!n)return;
@@ -973,7 +1037,7 @@ $('#bOut').addEventListener('click',async()=>{
   try{hasBg()&&Android.bgStop()}catch(e){}
   stop();try{await fb.signOut(fbAuth)}catch(e){};location.reload()});
 // backup: um arquivo JSON {profiles, weighs}; também aceita o data.json antigo do repositório academia-dados (ex-peso-dados)
-function backupObj(){return {app:'academia',version:2,exportedAt:new Date().toISOString(),profiles:profiles.map(({id,name,goal,alt,order,email})=>({id,name,goal,alt,order,email})),weighs:weighs.map(({p,d,kg,cintura,hora,obs,gord,tmb,at})=>({p,d,kg,cintura,hora,obs,gord,tmb,at})),activity:acts.map(({id,...a})=>a)}}
+function backupObj(){return {app:'academia',version:2,exportedAt:new Date().toISOString(),profiles:profiles.map(({id,name,goal,alt,order,email,trw,stp})=>({id,name,goal,alt,order,email,trw,stp})),weighs:weighs.map(({p,d,kg,cintura,hora,obs,gord,tmb,at})=>({p,d,kg,cintura,hora,obs,gord,tmb,at})),activity:acts.map(({id,...a})=>a)}}
 $('#bBak').addEventListener('click',()=>{const name='academia-'+todayStr()+'.json', t=JSON.stringify(backupObj(),null,1);
   if(isAndroidApp&&typeof Android.saveFile==='function'){window.onFileSaved=ok=>{if(ok!==null)flash(ok?'Backup salvo.':'Não consegui salvar o backup.')};Android.saveFile(name,t);return}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download=name;a.click()});
