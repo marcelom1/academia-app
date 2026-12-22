@@ -136,7 +136,15 @@ class Health(private val act: Activity, private val js: (String) -> Unit) {
         ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL -> "Natação"
         ExerciseSessionRecord.EXERCISE_TYPE_YOGA -> "Yoga"
         ExerciseSessionRecord.EXERCISE_TYPE_PILATES -> "Pilates"
-        else -> "Exercício"
+        else -> ""   // "outro treino" ou tipo sem nome: decide em exLabel
+    }
+
+    /** Nome do treino: o tipo conhecido; senão o título dado no Samsung Health; senão musculação (o treino da academia). */
+    private fun exLabel(x: ExerciseSessionRecord): String {
+        val n = exName(x.exerciseType)
+        if (n.isNotEmpty()) return n
+        val t = x.title?.trim().orEmpty()
+        return if (t.isNotEmpty()) t.replaceFirstChar { it.uppercase() } else "Musculação"
     }
 
     /** Totais por dia (passos, kcal ativas, FC em repouso e mínima), VO2 máx. e treinos, desde `from`. */
@@ -188,7 +196,7 @@ class Health(private val act: Activity, private val js: (String) -> Unit) {
                     if (min < 5) continue
                     val dd = day(d)
                     val arr = dd.optJSONArray("ex") ?: JSONArray().also { dd.put("ex", it) }
-                    arr.put(JSONObject().put("t", exName(x.exerciseType)).put("min", min).put("h", x.startTime.atZone(zone).toLocalTime().toString().substring(0, 5)))
+                    arr.put(JSONObject().put("t", exLabel(x)).put("type", x.exerciseType).put("min", min).put("h", x.startTime.atZone(zone).toLocalTime().toString().substring(0, 5)))
                 }
                 token = r.pageToken
             } while (token != null)

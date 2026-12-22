@@ -861,6 +861,7 @@ function hcSync(force,manual){
   const mineW=weighs.filter(w=>w.p===me.id&&w.kg!=null), write=[], keep={};
   for(const w of mineW){keep[w.id]=w.at||1; if(sent[w.id]!==(w.at||1)) write.push({id:w.id,d:w.d,hora:w.hora||'',kg:w.kg,v:w.at||1})}
   const del=Object.keys(sent).filter(id=>!keep[id]);
+  {const av=String(Android.version?.()||'');if(localGet('hc_actv')!==av){localSet('hc_act','0');localSet('hc_actv',av)}}   // app novo: relê a atividade toda uma vez (ex.: nomes dos treinos)
   const since=Math.max(0,Math.min(+localGet('hc_read')||0,+localGet('hc_act')||0)-3*DAY);   // hc_act: última leitura da atividade
   hcBusy=true; hcLast=Date.now(); if(manual)$('#hcMsg').textContent='Sincronizando…';
   window.onHealthData=async j=>{hcBusy=false; let r; try{r=JSON.parse(j)}catch(e){return}
