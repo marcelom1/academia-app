@@ -72,6 +72,9 @@ svg text{font:12px Geist,system-ui,sans-serif;fill:var(--mut)}
 .ins ul{list-style:none;margin:10px 0 0;padding:0;font-variant-numeric:tabular-nums}
 .ins li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--rule);font-size:15px}
 .ins li span:last-child{color:var(--mut)}
+.ctip{font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums;min-height:21px;margin-top:10px}
+.ctip b{color:var(--ink);font-weight:600}
+svg.dch{touch-action:pan-y}
 .scale{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:12px 0 4px;position:relative}
 .scale i{flex:1}.scale .mk{position:absolute;top:-4px;width:4px;height:16px;border-radius:2px;background:var(--ink);transform:translateX(-2px)}
 .scl{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
@@ -436,8 +439,8 @@ function drawChart(svg,all,goal,fixed){
   g+=pts.map(p=>`<circle cx="${p.X}" cy="${p.Y}" r="3.5" fill="var(--ink)"/>`).join('');
   const l=pts[pts.length-1]; g+=`<circle cx="${l.X}" cy="${l.Y}" r="6" fill="var(--or)" stroke="var(--card)" stroke-width="2"/>`;
   g+=`<text x="${L}" y="${T+2}" dy="10" style="fill:var(--or2)">— tendência (média de 4)</text>`;
-  g+=fixed?'':`<g id="hov"></g>`;
-  svg.innerHTML=g;
+  g+=`<g class="hov"></g>`;
+  svg.innerHTML=g; svg._pts=pts;
   return pts;
 }
 const ro=new ResizeObserver(()=>draw()); ro.observe($('#ch'));
@@ -458,7 +461,7 @@ function renderDuo(){
     return `<div class="panel"><h2>${esc(P.name)}</h2><div class="dbig">${esc(kg(l.kg))}<small>kg</small></div>
       <p class="sub">Em ${br(l.d)}${d==null?'':` · <span class="delta ${d>0?'up':d<0?'dn':''}">${sg(d)} kg</span> desde a anterior`}<br>
       No período: <span class="delta ${ch>0?'up':ch<0?'dn':''}">${sg(ch)} kg</span>${(rr=>rr?` · ritmo ${sg(rr.wk)} kg/sem`:'')(rate(all,toDate(l.d).getTime()))}${(g=>g?`<br>Gordura ${pct(g.gord)} em ${br(g.d)}`:'')(weighs.filter(w=>w.p===P.id&&w.gord!=null).sort((a,b)=>a.d<b.d?-1:1).at(-1))}${P.goal?` · meta ${esc(kg(P.goal))} kg (${sg(l.kg-P.goal)})`:''}${(w=>w.days?`<br>Esta semana: ${w.steps!=null?nf(w.steps)+' passos/dia':''}${w.steps!=null&&w.n?' · ':''}${w.n?w.n+' treino'+(w.n>1?'s':''):''}`:'')(weekStats(P.id,monday(todayStr())))}</p>
-      <svg class="dch" data-p="${esc(P.id)}" role="img" aria-label="Gráfico de ${esc(P.name)}"></svg></div>`}).join('');
+      <div class="ctip">Toque no gráfico para ver cada pesagem</div><svg class="dch" data-p="${esc(P.id)}" data-u="kg" role="img" aria-label="Gráfico de ${esc(P.name)}"></svg></div>`}).join('');
   drawDuo();
 }
 function drawDuo(){if(view!=='duo')return;const span=duoSpan();
@@ -512,7 +515,7 @@ function fatCard(recs){
   return `<div class="panel ins"><h2>Gordura corporal <small style="font-weight:400">· relógio</small></h2>
     <div class="lead">${pct(l.gord)}${win.length>1?` · <span class="${cls(ch)}">${ch>0?'+':ch<0?'−':'±'}${Math.abs(ch).toFixed(1).replace('.',',')} pontos</span> <small style="font-size:14px;color:var(--mut)">desde ${brShort(win[0].d)}</small>`:''}</div>
     <p class="note">Última medição em ${br(l.d)}.${tm?` Metabolismo basal: ${Math.round(tm.tmb).toLocaleString('pt-BR')} kcal/dia.`:''} Para comparar melhor, meça sempre nas mesmas condições (mesmo horário, antes do treino).</p>
-    ${f.length>1?'<svg class="dch" id="chFat" role="img" aria-label="Gráfico da gordura corporal"></svg>':''}</div>`;
+    ${f.length>1?'<div class="ctip">Toque no gráfico para ver cada medição</div><svg class="dch" id="chFat" data-u="pct" role="img" aria-label="Gráfico da gordura corporal"></svg>':''}</div>`;
 }
 function drawFat(){const svg=document.getElementById('chFat');if(!svg||view!=='inicio')return;
   drawChart(svg,mine().filter(w=>w.gord!=null).map(w=>({d:w.d,kg:w.gord})),null)}
@@ -554,7 +557,7 @@ function heartCard(P){
   if(l.length){const last7=l.slice(-7), first7=l.slice(0,7), avg=x=>x.reduce((s,a)=>s+a[k],0)/x.length, a=avg(last7), d=l.length>=14?a-avg(first7):null;
     h+=`<div class="lead">${nf(a)} bpm <small style="font-size:14px;color:var(--mut)">${k==='rhr'?'em repouso':'mínima do dia'} (média de ${last7.length} dias)</small></div>
       <p class="note">${d!=null?`<span class="${cls(d)}">${d>0?'+':d<0?'−':'±'}${nf(Math.abs(d))} bpm</span> desde ${mesAno(l[0].d)}. `:''}Com o treino em dia, ela costuma cair aos poucos.${k==='hrmin'?' O relógio não mandou a frequência em repouso; uso a menor do dia, que fica um pouco abaixo dela.':''}</p>
-      ${l.length>=5?'<svg class="dch" id="chHeart" role="img" aria-label="Gráfico da frequência cardíaca"></svg>':''}`}
+      ${l.length>=5?'<div class="ctip">Toque no gráfico para ver cada dia</div><svg class="dch" id="chHeart" data-u="bpm" role="img" aria-label="Gráfico da frequência cardíaca"></svg>':''}`}
   if(vo.length){const v=vo.at(-1), v0=vo[0];
     h+=`<p class="note" style="font-size:15px;color:var(--ink)">VO2 máx.: <b>${String(v.vo2).replace('.',',')}</b> ml/kg/min em ${br(v.d)}${vo.length>1&&v0.d!==v.d?` <span class="${cls(-(v.vo2-v0.vo2))}">(${v.vo2>=v0.vo2?'+':'−'}${Math.abs(v.vo2-v0.vo2).toFixed(1).replace('.',',')} desde ${mesAno(v0.d)})</span>`:''}</p>`}
   return h+'</div>';
@@ -623,15 +626,20 @@ function pushWidget(){
   const j=JSON.stringify(o); if(j===lastWidget) return; lastWidget=j;
   try{Android.setWidget(j)}catch(e){}
 }
+// valores do gráfico conforme a unidade (data-u): kg, % (gordura) ou bpm (coração)
+const UNITS={kg:{f:v=>kg(v),u:' kg',d:v=>sg(v)},pct:{f:v=>v.toFixed(1).replace('.',','),u:'%',d:v=>(v>0?'+':v<0?'−':'±')+Math.abs(v).toFixed(1).replace('.',',')},
+  bpm:{f:v=>String(Math.round(v)),u:' bpm',d:v=>(v>0?'+':v<0?'−':'±')+Math.abs(Math.round(v))}};
 function hover(e){
-  if(!pts.length||view!=='inicio') return; const r=$('#ch').getBoundingClientRect(), mx=e.clientX-r.left;
+  const svg=e.currentTarget, pts=svg._pts; if(!pts||!pts.length) return;
+  const r=svg.getBoundingClientRect(), mx=e.clientX-r.left;
   let b=pts[0]; for(const p of pts) if(Math.abs(p.X-mx)<Math.abs(b.X-mx)) b=p;
-  $('#hov').innerHTML=`<line x1="${b.X}" x2="${b.X}" y1="0" y2="${r.height}" stroke="var(--or)" stroke-width="1"/><circle cx="${b.X}" cy="${b.Y}" r="7" fill="none" stroke="var(--or)" stroke-width="2"/>`;
-  const i=pts.indexOf(b), pv=pts[i-1]; const dd=pv?b.w.kg-pv.w.kg:null;
-  $('#tip').innerHTML=`${br(b.w.d)} · <b>${kg(b.w.kg)} kg</b>`+(dd==null?'':` · <span class="${dd>0?'up':dd<0?'dn':''}">${sg(dd)}</span>`);
+  const hv=svg.querySelector('.hov'); if(hv) hv.innerHTML=`<line x1="${b.X}" x2="${b.X}" y1="0" y2="${r.height}" stroke="var(--or)" stroke-width="1"/><circle cx="${b.X}" cy="${b.Y}" r="7" fill="none" stroke="var(--or)" stroke-width="2"/>`;
+  const U=UNITS[svg.dataset.u||'kg'], i=pts.indexOf(b), pv=pts[i-1], dd=pv?b.w.kg-pv.w.kg:null;
+  const tip=svg.id==='ch'?$('#tip'):svg.previousElementSibling;
+  if(tip) tip.innerHTML=`${br(b.w.d)} · <b>${U.f(b.w.kg)}${U.u}</b>`+(dd==null?'':` · <span class="${dd>0?'up':dd<0?'dn':''}">${U.d(dd)}</span>`);
 }
-$('#ch').addEventListener('pointermove',hover);
-$('#ch').addEventListener('pointerdown',hover);
+// os gráficos são redesenhados o tempo todo: escuta no documento e age só nos <svg> de gráfico
+for(const ev of ['pointermove','pointerdown'])document.addEventListener(ev,e=>{const svg=e.target.closest?.('svg#ch,svg.dch');if(svg)hover({currentTarget:svg,clientX:e.clientX})});
 
 // ---- dialog helper
 function ask(title,body,okText='OK'){
