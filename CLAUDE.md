@@ -11,4 +11,7 @@
   Grava as pesagens do perfil de quem usa o celular (clientRecordId `academia_<perfil>_<data>`) e lê gordura
   corporal e metabolismo basal, que ficam nas pesagens como `gord` (%) e `tmb` (kcal/dia).
   Também lê a atividade do relógio, guardada em `atividade/<perfil>_<data>` {steps, kcal, rhr, hrmin, vo2, ex:[{t,min,h}]}.
+- Sincronização automática (`BgSync.kt`, WorkManager a cada ~3 h): com o app fechado, lê o relógio e grava no
+  Firestore pela API REST, com o refresh token do Firebase que a página passa em `Android.bgSetup` (fica só no celular).
+  Precisa da permissão de leitura em segundo plano do Health Connect.
 - A biblioteca do Health Connect exige AGP 8.9.1+, compileSdk 36 e Gradle 8.11.1+ (no workflow também).

@@ -43,4 +43,6 @@ dependencies {
     // Samsung Health / Health Connect: lê gordura corporal e metabolismo basal do relógio, grava as pesagens
     implementation 'androidx.health.connect:connect-client:1.1.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'
+    // sincronização automática com o app fechado
+    implementation 'androidx.work:work-runtime-ktx:2.10.0'
 }

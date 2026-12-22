@@ -237,6 +237,7 @@ body.setup #setup{display:block}body.setup .app{display:none}
       <div class="panel">
         <p style="margin:0" id="hcTxt">Traz a gordura corporal medida pelo relógio e manda as pesagens do dono do celular para o Samsung Health.</p>
         <p class="note" id="hcMsg"></p>
+      <p class="note" id="bgMsg" hidden></p>
         <div class="row"><button type="button" class="pri" id="hcBtn">Conectar</button><button type="button" id="hcSyncBtn" hidden>Sincronizar agora</button><button type="button" id="hcSetBtn" hidden>Abrir Conexão Saúde</button></div>
       </div>
     </div>
@@ -763,7 +764,7 @@ const fail=e=>{console.error(e);flash('Não foi possível salvar. Tente de novo.
 
 // ---- events
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;cur=b.dataset.p;localSet('pid',cur);$('#tip').textContent='Toque no gráfico para ver cada pesagem';render();parse()});
-function go(v){view=v;localSet('view',v);render();scrollTo(0,0);if(v==='ajustes')hcShow()}
+function go(v){view=v;localSet('view',v);render();scrollTo(0,0);if(v==='ajustes'){hcShow();bgShow()}}
 document.querySelector('nav.tab').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)go(b.dataset.v)});
 $('#range').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;range=b.dataset.r;localSet('range',range);render()});
 
@@ -854,12 +855,26 @@ window.onHealth=j=>{let o;try{o=JSON.parse(j)}catch(e){return}
   if(o.status==='opening'){$('#hcMsg').textContent='Aguardando a tela de permissões do Android…';return}
   hcState=o; hcShow();
   if(o.status==='error')$('#hcMsg').textContent='Erro: '+o.error;
-  if(typeof Android.hcSettings==='function'&&o.status!=='none'&&o.status!=='update')$('#hcSetBtn').hidden=!!(o.status==='ok'&&o.fat&&o.write&&o.actAll!==false);
+  if(typeof Android.hcSettings==='function'&&o.status!=='none'&&o.status!=='update')$('#hcSetBtn').hidden=!!(o.status==='ok'&&o.fat&&o.write&&o.actAll!==false&&!(o.bgAvail&&!o.bg));
   if(o.asked&&(o.fat||o.write)&&o.actAll===false) $('#hcMsg').textContent='O Android não liberou passos, coração e treinos. Toque em “Abrir Conexão Saúde”, entre em Academia e ligue: Passos, Calorias ativas, Frequência cardíaca, Frequência cardíaca em repouso, VO2 máx. e Exercício. Depois volte para cá.';
-  if(o.asked&&!(o.fat||o.write)) $('#hcMsg').textContent='O Android não liberou nenhuma permissão. Toque em “Abrir Conexão Saúde”, entre em Academia e permita Gordura corporal, Taxa metabólica basal e Peso. Depois volte para cá.'; if(hcState.status==='ok'&&(hcState.fat||hcState.write)){localSet('hc_on','1');hcSync(!!o.asked)}};
+  if(o.asked&&!(o.fat||o.write)) $('#hcMsg').textContent='O Android não liberou nenhuma permissão. Toque em “Abrir Conexão Saúde”, entre em Academia e permita Gordura corporal, Taxa metabólica basal e Peso. Depois volte para cá.'; if(hcState.status==='ok'&&(hcState.fat||hcState.write)){localSet('hc_on','1');hcSync(!!o.asked);bgSetup()} bgShow()};
 $('#hcBtn').addEventListener('click',()=>{$('#hcMsg').textContent='Abrindo…';Android.hcConnect()});
 $('#hcSyncBtn').addEventListener('click',()=>hcSync(true,true));
 $('#hcSetBtn').addEventListener('click',()=>Android.hcSettings());
+// ---- sincronização automática com o app fechado (o Android lê o relógio a cada ~3 h e grava no banco)
+const hasBg=()=>hasHC()&&typeof Android.bgSetup==='function';
+function bgSetup(){
+  if(!hasBg()||demo||!user||!localGet('hc_on')) return; const me=meProfile(); if(!me||!user.refreshToken) return;
+  try{Android.bgSetup(JSON.stringify({key:FIREBASE_CONFIG.apiKey,project:FIREBASE_CONFIG.projectId,refresh:user.refreshToken,profile:me.id}))}catch(e){}
+}
+function bgShow(){
+  const el=$('#bgMsg'); if(!hasBg()||demo||!hcState||hcState.status!=='ok'){el.hidden=true;return} el.hidden=false;
+  let st={}; try{st=JSON.parse(Android.bgStatus())}catch(e){}
+  if(hcState.bgAvail&&!hcState.bg){el.innerHTML='<b>Sincronização automática:</b> falta liberar a leitura em segundo plano. Toque em “Abrir Conexão Saúde”, entre em Academia e ligue <b>Acessar dados em segundo plano</b>.';$('#hcSetBtn').hidden=false;return}
+  el.innerHTML='<b>Sincronização automática ligada:</b> o celular busca os dados do relógio a cada 3 horas, mais ou menos, mesmo com o app fechado.'
+    +(st.last?` Última vez: ${new Date(st.last).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}${st.result&&!/^ok/.test(st.result)?' ('+esc(st.result)+')':''}.`:' Ainda não rodou.');
+}
+
 function hcSync(force,manual){
   if(!hasHC()||demo||!loaded||hcBusy||Android.hcStatus()!=='ok'||!localGet('hc_on')) return;
   if(!force&&Date.now()-hcLast<5*60e3) return;
@@ -955,6 +970,7 @@ $('#bOut').addEventListener('click',async()=>{
   const ok=await ask('Sair',`<p>${demo?'Sair do modo demonstração? Os dados de exemplo são apagados.':'Sair da conta '+esc(user?.email||'')+' neste aparelho? As pesagens continuam salvas no Firebase.'}</p>`,'Sair');
   if(!ok)return;
   if(demo){demo=null;try{localStorage.removeItem('peso_demo')}catch(e){};location.reload();return}
+  try{hasBg()&&Android.bgStop()}catch(e){}
   stop();try{await fb.signOut(fbAuth)}catch(e){};location.reload()});
 // backup: um arquivo JSON {profiles, weighs}; também aceita o data.json antigo do repositório academia-dados (ex-peso-dados)
 function backupObj(){return {app:'academia',version:2,exportedAt:new Date().toISOString(),profiles:profiles.map(({id,name,goal,alt,order,email})=>({id,name,goal,alt,order,email})),weighs:weighs.map(({p,d,kg,cintura,hora,obs,gord,tmb,at})=>({p,d,kg,cintura,hora,obs,gord,tmb,at})),activity:acts.map(({id,...a})=>a)}}

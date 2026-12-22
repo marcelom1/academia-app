@@ -292,6 +292,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void hcConnect() { runOnUiThread(() -> health.connect()); }
         @JavascriptInterface public void hcGranted() { runOnUiThread(() -> health.granted()); }
         @JavascriptInterface public void hcSettings() { runOnUiThread(() -> health.openSettings()); }
+        @JavascriptInterface public void bgSetup(String json) { try { BgSync.INSTANCE.setup(MainActivity.this, json); } catch (Exception ignored) { } }
+        @JavascriptInterface public void bgStop() { BgSync.INSTANCE.stop(MainActivity.this); }
+        @JavascriptInterface public String bgStatus() { return BgSync.INSTANCE.status(MainActivity.this); }
         @JavascriptInterface public void share(String text) {
             runOnUiThread(() -> {
                 Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
