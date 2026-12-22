@@ -34,6 +34,7 @@ import java.time.LocalDateTime
 import java.time.Period
 import java.time.ZoneId
 import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.metadata.DataOrigin
 
 /** Leitura do Health Connect, usada pelo app aberto (Health) e pela sincronização de fundo (BgWorker). */
 object HcRead {
@@ -68,6 +69,17 @@ object HcRead {
             }
             token = r.pageToken
         } while (token != null)
+        return out
+    }
+
+    /** Apps que gravaram esse tipo de dado no período (lê no máximo algumas páginas). */
+    private suspend fun originsOf(client: HealthConnectClient, c: kotlin.reflect.KClass<out Record>, f: TimeRangeFilter): Set<String> {
+        val out = mutableSetOf<String>(); var token: String? = null; var pages = 0
+        do {
+            val r = client.readRecords(ReadRecordsRequest(c, f, pageSize = 1000, pageToken = token))
+            r.records.forEach { out += it.metadata.dataOrigin.packageName }
+            token = r.pageToken; pages++
+        } while (token != null && pages < 10)
         return out
     }
 
@@ -107,8 +119,6 @@ object HcRead {
         val start = LocalDateTime.ofInstant(from, zone).toLocalDate().atStartOfDay()
         val end = LocalDate.now(zone).plusDays(1).atStartOfDay()
         val metrics = mutableSetOf<AggregateMetric<*>>()
-        if (has(g, StepsRecord::class)) metrics += StepsRecord.COUNT_TOTAL
-        if (has(g, ActiveCaloriesBurnedRecord::class)) metrics += ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL
         if (has(g, HeartRateRecord::class)) metrics += HeartRateRecord.BPM_MIN
         if (has(g, RestingHeartRateRecord::class)) metrics += RestingHeartRateRecord.BPM_AVG
         if (metrics.isNotEmpty()) {
@@ -119,13 +129,37 @@ object HcRead {
                 val res = client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(metrics, TimeRangeFilter.between(a, b), Period.ofDays(1)))
                 for (r in res) {
                     val o = JSONObject()
-                    r.result[StepsRecord.COUNT_TOTAL]?.let { if (it > 0) o.put("steps", it) }
-                    r.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.let { if (it.inKilocalories > 0) o.put("kcal", Math.round(it.inKilocalories)) }
                     r.result[HeartRateRecord.BPM_MIN]?.let { o.put("hrmin", it) }
                     r.result[RestingHeartRateRecord.BPM_AVG]?.let { o.put("rhr", it) }
                     if (o.length() > 0) { val dd = day(r.startTime.toLocalDate().toString()); o.keys().forEach { k -> dd.put(k, o.get(k)) } }
                 }
                 a = b
+            }
+        }
+        // Passos e calorias: o total da Conexão Saúde soma todos os apps que gravaram (celular, relógio, outros apps)
+        // e conta em dobro. Soma cada app separado e fica, em cada dia, com o que tiver mais.
+        val sm = mutableSetOf<AggregateMetric<*>>()
+        if (has(g, StepsRecord::class)) sm += StepsRecord.COUNT_TOTAL
+        if (has(g, ActiveCaloriesBurnedRecord::class)) sm += ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL
+        if (sm.isNotEmpty()) {
+            val origins = mutableSetOf<String>()
+            val recent = TimeRangeFilter.after(Instant.now().minus(java.time.Duration.ofDays(30)).coerceAtLeast(from))
+            if (has(g, StepsRecord::class)) origins += originsOf(client, StepsRecord::class, recent)
+            if (has(g, ActiveCaloriesBurnedRecord::class)) origins += originsOf(client, ActiveCaloriesBurnedRecord::class, recent)
+            for (pkg in origins) {
+                var a = start
+                while (a.isBefore(end)) {
+                    val b = minOf(a.plusDays(90), end)
+                    val res = client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(sm, TimeRangeFilter.between(a, b), Period.ofDays(1),
+                        dataOriginFilter = setOf(DataOrigin(pkg))))
+                    for (r in res) {
+                        val d = r.startTime.toLocalDate().toString()
+                        r.result[StepsRecord.COUNT_TOTAL]?.let { if (it > 0) { val dd = day(d); if (it > dd.optLong("steps", 0)) { dd.put("steps", it); dd.put("src", pkg) } } }
+                        r.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.let { val k = Math.round(it.inKilocalories)
+                            if (k > 0) { val dd = day(d); if (k > dd.optLong("kcal", 0)) dd.put("kcal", k) } }
+                    }
+                    a = b
+                }
             }
         }
         if (has(g, Vo2MaxRecord::class)) {
