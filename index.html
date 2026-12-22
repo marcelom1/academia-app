@@ -846,7 +846,8 @@ window.onHealth=j=>{let o;try{o=JSON.parse(j)}catch(e){return}
   if(o.status==='opening'){$('#hcMsg').textContent='Aguardando a tela de permissões do Android…';return}
   hcState=o; hcShow();
   if(o.status==='error')$('#hcMsg').textContent='Erro: '+o.error;
-  if(typeof Android.hcSettings==='function'&&o.status!=='none'&&o.status!=='update')$('#hcSetBtn').hidden=!!(o.status==='ok'&&o.fat&&o.write);
+  if(typeof Android.hcSettings==='function'&&o.status!=='none'&&o.status!=='update')$('#hcSetBtn').hidden=!!(o.status==='ok'&&o.fat&&o.write&&o.actAll!==false);
+  if(o.asked&&(o.fat||o.write)&&o.actAll===false) $('#hcMsg').textContent='O Android não liberou passos, coração e treinos. Toque em “Abrir Conexão Saúde”, entre em Academia e ligue: Passos, Calorias ativas, Frequência cardíaca, Frequência cardíaca em repouso, VO2 máx. e Exercício. Depois volte para cá.';
   if(o.asked&&!(o.fat||o.write)) $('#hcMsg').textContent='O Android não liberou nenhuma permissão. Toque em “Abrir Conexão Saúde”, entre em Academia e permita Gordura corporal, Taxa metabólica basal e Peso. Depois volte para cá.'; if(hcState.status==='ok'&&(hcState.fat||hcState.write)){localSet('hc_on','1');hcSync(!!o.asked)}};
 $('#hcBtn').addEventListener('click',()=>{$('#hcMsg').textContent='Abrindo…';Android.hcConnect()});
 $('#hcSyncBtn').addEventListener('click',()=>hcSync(true,true));
