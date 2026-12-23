@@ -385,7 +385,7 @@ function render(){
     [esc(kg(mn))+' / '+esc(kg(mx)),'menor / maior no período'],
   ];
   $('#stats').innerHTML=items.map(i=>`<div><b>${i[0]}</b><span>${i[1]}</span></div>`).join('');
-  $('#extra').innerHTML=goalCard(P,all,r)+streakCard(P)+weeksCard(P)+heartCard(P)+fatCard(recs)+whtrCard(P,recs);
+  $('#extra').innerHTML=goalCard(P,all,r)+streakCard(P)+weeksCard(P)+heartCard(P)+fatCard(recs)+imcCard(P,all)+whtrCard(P,recs);
   drawFat();drawHeart();
   renderList();
   renderSummary();
@@ -632,6 +632,28 @@ new ResizeObserver(()=>drawHeart()).observe(document.getElementById('extra'));
 const alt=t=>{const v=parseFloat(String(t||'').trim().replace(',','.'));return isFinite(v)&&v>=100&&v<=230?Math.round(v*10)/10:null};
 const r2=n=>n.toFixed(2).replace('.',',');
 const whtrBand=x=>x<.5?['saudável','dn']:x<.6?['risco aumentado','up']:['risco maior','up'];
+// IMC = peso ÷ altura² (faixas da OMS para adultos)
+const IMC_B=[[18.5,'abaixo do peso','lo'],[25,'peso normal','dn'],[30,'sobrepeso','mid'],[35,'obesidade grau I','up'],[40,'obesidade grau II','up'],[1/0,'obesidade grau III','up']];
+const imcBand=x=>IMC_B.find(b=>x<b[0]);
+const imcFmt=x=>x.toFixed(1).replace('.',',');
+function imcCard(P,all){
+  if(!P||!all.length) return '';
+  if(!P.alt) return `<div class="panel ins"><h2>IMC</h2><p class="note" style="margin:0">Coloque sua altura em Ajustes para ver o IMC.</p></div>`;
+  const m=P.alt/100, l=all.at(-1), x=l.kg/(m*m), [,bt,bc]=imcBand(x), lo=18.5*m*m, hi=24.9*m*m;
+  const k1=v=>v.toFixed(1).replace('.',',');
+  const pos=Math.max(0,Math.min(100,(x-16)/(40-16)*100));
+  const days=RANGES.find(r=>r[0]===range)?.[2], lt=toDate(l.d).getTime(), f=days?all.find(w=>toDate(w.d).getTime()>=lt-days*DAY):all[0];
+  const fx=f.kg/(m*m), dx=x-fx;
+  let msg=x<18.5?`Para o IMC normal, o peso fica entre ${k1(lo)} e ${k1(hi)} kg: faltam ${k1(lo-l.kg)} kg.`
+    :x<25?`Faixa de peso normal para sua altura: ${k1(lo)} a ${k1(hi)} kg.`
+    :`Faixa de peso normal para sua altura: ${k1(lo)} a ${k1(hi)} kg (${k1(l.kg-hi)} kg acima do limite).`;
+  if(P.goal) msg+=` Na meta de ${kg(P.goal)} kg, o IMC fica ${imcFmt(P.goal/(m*m))}.`;
+  return `<div class="panel ins"><h2>IMC</h2><div class="lead">${imcFmt(x)} · <span class="${bc==='lo'||bc==='mid'?'':bc}" ${bc==='lo'?'style="color:#5aa0e0"':bc==='mid'?'style="color:#e0a100"':''}>${bt}</span>${f!==l&&Math.abs(dx)>=0.05?` <small style="font-size:14px;color:var(--mut)"><span class="${cls(dx)}">${dx>0?'+':'−'}${imcFmt(Math.abs(dx))}</span> desde ${brShort(f.d)}</small>`:''}</div>
+    <div class="scale" aria-hidden="true"><i style="flex:2.5;background:#5aa0e0"></i><i style="flex:6.5;background:var(--good)"></i><i style="flex:5;background:#e0a100"></i><i style="flex:10;background:var(--or2)"></i><span class="mk" style="left:${pos}%"></span></div>
+    <div class="scl" style="position:relative;height:18px;display:block">${[18.5,25,30,40].map(v=>`<span style="position:absolute;left:${(v-16)/24*100}%;transform:translateX(${v===40?'-100%':'-50%'})">${imcFmt(v).replace(',0','')}</span>`).join('')}</div>
+    <p class="note">${esc(kg(l.kg))} kg ÷ (${(m).toFixed(2).replace('.',',')} m)². ${msg}</p>
+    <p class="note">O IMC não separa músculo de gordura: quem faz musculação pode ter IMC alto sem excesso de gordura. Olhe junto com a gordura corporal e a cintura/altura.</p></div>`;
+}
 function whtrCard(P,recs){
   const cw=recs.filter(w=>w.cintura!=null); if(!P||!cw.length) return '';
   if(!P.alt) return `<div class="panel ins"><h2>Cintura/altura</h2><p class="note" style="margin:0">Coloque sua altura em Ajustes para ver a relação cintura/altura, um bom indicador de saúde.</p></div>`;
