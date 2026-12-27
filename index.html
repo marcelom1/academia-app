@@ -899,14 +899,28 @@ async function geminiModels(key){
     const ver=n=>parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1]||0);
     return ok.sort((x,y)=>(/lite/.test(y)-/lite/.test(x))||ver(y)-ver(x))}catch(e){return []}
 }
-async function geminiCall(contents,sys){
+async function gemPost(m,key,body){
+  let r; try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)})}
+  catch(e){throw new Error('sem internet')}
+  return {r,j:await r.json().catch(()=>({}))};
+}
+// tools: {decl:[functionDeclarations], run:(name,args)=>objeto, onCall:(name,args)=>void}; até 6 rodadas de consultas
+async function geminiCall(contents,sys,tools){
   const key=aiKey(); if(!key) throw new Error('coloque a chave do Gemini em Ajustes');
   const tried=new Set(), errs=[];
+  const body=c=>({contents:c,...(sys?{systemInstruction:{parts:[{text:sys}]}}:{}),...(tools?{tools:[{functionDeclarations:tools.decl}]}:{})});
   const tryModel=async m=>{
-    if(!m||tried.has(m))return null; tried.add(m); let r;
-    try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
-      body:JSON.stringify({contents,...(sys?{systemInstruction:{parts:[{text:sys}]}}:{})})})}catch(e){throw new Error('sem internet')}
-    const j=await r.json().catch(()=>({}));
+    if(!m||tried.has(m))return null; tried.add(m);
+    let c=contents.slice(), {r,j}=await gemPost(m,key,body(c));
+    if(r.ok){
+      for(let round=0;tools&&round<6;round++){
+        const cont=j.candidates?.[0]?.content, calls=(cont?.parts||[]).filter(p=>p.functionCall); if(!calls.length)break;
+        c.push(cont);   // devolve a mensagem da IA como veio (com as assinaturas internas)
+        c.push({role:'user',parts:calls.map(p=>{const f=p.functionCall; tools.onCall?.(f.name,f.args||{}); let res; try{res=tools.run(f.name,f.args||{})}catch(e){res={erro:String(e.message||e)}}
+          return {functionResponse:{...(f.id?{id:f.id}:{}),name:f.name,response:res}}})});
+        ({r,j}=await gemPost(m,key,body(c))); if(!r.ok)break;
+      }
+    }
     if(r.ok){const out=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('\n').trim(); if(out){localSet('gmodel',m);return out} errs.push({m,s:0,msg:'resposta vazia'});return null}
     const msg=j.error?.message||('HTTP '+r.status);
     if(r.status===400&&/api key/i.test(msg)) throw new Error('chave do Gemini inválida. Confira em Ajustes');
@@ -916,7 +930,7 @@ async function geminiCall(contents,sys){
   const best=errs.find(e=>e.s===429)||errs.find(e=>e.s&&e.s!==404&&!/no longer available|not found/i.test(e.msg))||errs[0];
   throw new Error(best?best.msg:'nenhum modelo do Gemini respondeu');
 }
-const AI_SYS=`Você é um treinador e orientador de hábitos de uma pessoa brasileira que faz musculação e acompanha o peso toda semana. Trate a pessoa por "você", sem supor gênero. Responda em português do Brasil, de forma curta (até 12 linhas), direta e prática, como numa conversa. Use os números do resumo e cite-os; não invente dados e diga quando faltar informação. Lembre que o peso varia dia a dia com água e intestino, e que a gordura corporal do relógio (bioimpedância) varia com hidratação e horário: olhe tendências, não uma medição. Não prescreva dietas restritivas, remédios nem suplementos específicos. Se aparecer algo preocupante (perda ou ganho rápido sem querer, frequência cardíaca muito alta em repouso, dor), recomende procurar médico ou nutricionista. Use listas com "-" e **negrito** nos números importantes. Não use tabelas. Responda só à pergunta mais recente. Não cumprimente nem comece com "Olá". Escreva números no formato brasileiro (vírgula decimal, como 65,40 kg) e datas como 23/12/2026. Os dados enviados são um resumo: pesagens individuais só das últimas semanas, médias por mês e por ano para o histórico todo; não conclua que houve poucos registros num período só porque as pesagens individuais dele não aparecem.`;
+const AI_SYS=`Você é um treinador e orientador de hábitos de uma pessoa brasileira que faz musculação e acompanha o peso toda semana. Trate a pessoa por "você", sem supor gênero. Responda em português do Brasil, de forma curta (até 12 linhas), direta e prática, como numa conversa. Use os números do resumo e cite-os; não invente dados e diga quando faltar informação. Lembre que o peso varia dia a dia com água e intestino, e que a gordura corporal do relógio (bioimpedância) varia com hidratação e horário: olhe tendências, não uma medição. Não prescreva dietas restritivas, remédios nem suplementos específicos. Se aparecer algo preocupante (perda ou ganho rápido sem querer, frequência cardíaca muito alta em repouso, dor), recomende procurar médico ou nutricionista. Use listas com "-" e **negrito** nos números importantes. Não use tabelas. Responda só à pergunta mais recente. Quando precisar de dados que não estão no resumo (um período antigo, pesagens de um ano, um mês específico, dias do relógio), consulte com as funções antes de responder, em vez de supor; peça só o período necessário. Não cumprimente nem comece com "Olá". Escreva números no formato brasileiro (vírgula decimal, como 65,40 kg) e datas como 23/12/2026. Os dados enviados são um resumo: pesagens individuais só das últimas semanas, médias por mês e por ano para o histórico todo; não conclua que houve poucos registros num período só porque as pesagens individuais dele não aparecem.`;
 const AI_QS=[
   ['📅 Minha semana','Como foi minha última semana completa? Compare com a anterior (peso, treinos, passos) e diga uma coisa para manter e uma para melhorar.'],
   ['🎯 Ritmo da meta','Estou no ritmo da meta? Quando chego nela mantendo o ritmo atual, e o que aceleraria com segurança?'],
@@ -952,6 +966,39 @@ function aiData(P){
     const vo=as.filter(a=>a.vo2).at(-1); if(vo) L.push(`VO2 máx: ${(+vo.vo2).toFixed(1)} (${vo.d}).`)}
   return L.join('\n');
 }
+const ISO=/^\d{4}-\d\d-\d\d$/;
+function aiRange(a){const de=ISO.test(a?.de)?a.de:'1900-01-01', ate=ISO.test(a?.ate)?a.ate:'2999-12-31'; return [de,ate]}
+const AI_TOOLS_DECL=[
+  {name:'pesagens',description:'Lista as pesagens da pessoa num período: data, peso (kg), cintura (cm), gordura corporal (%), metabolismo basal (kcal/dia) e observação. Use para ver pesagens que não estão no resumo, como anos antigos. Até 400 registros.',
+   parameters:{type:'object',properties:{de:{type:'string',description:'data inicial AAAA-MM-DD'},ate:{type:'string',description:'data final AAAA-MM-DD'}},required:['de','ate']}},
+  {name:'estatisticas',description:'Estatísticas do peso num período: número de pesagens, média, mínimo, máximo, primeira e última, ritmo em kg por semana (regressão linear) e a variação de cintura e de gordura corporal.',
+   parameters:{type:'object',properties:{de:{type:'string',description:'AAAA-MM-DD'},ate:{type:'string',description:'AAAA-MM-DD'}},required:['de','ate']}},
+  {name:'semanas',description:'Dados do relógio por semana (segunda a domingo) num período: passos por dia, calorias ativas por dia, número de treinos, minutos, tipos de treino, frequência cardíaca mínima média e a variação do peso na semana. O relógio só tem dados desde o fim de 2026.',
+   parameters:{type:'object',properties:{de:{type:'string',description:'AAAA-MM-DD'},ate:{type:'string',description:'AAAA-MM-DD'}},required:['de','ate']}},
+  {name:'dias_relogio',description:'Dados do relógio dia a dia num período (até 120 dias): passos, calorias ativas, frequência cardíaca mínima e em repouso, VO2 máx. e os treinos com tipo, duração e hora.',
+   parameters:{type:'object',properties:{de:{type:'string',description:'AAAA-MM-DD'},ate:{type:'string',description:'AAAA-MM-DD'}},required:['de','ate']}}];
+function aiTools(P){
+  const r2n=v=>v==null?null:Math.round(v*100)/100;
+  const run=(name,a)=>{const [de,ate]=aiRange(a), inR=x=>x.d>=de&&x.d<=ate;
+    const recs=weighs.filter(w=>w.p===P.id&&inR(w)).sort((x,y)=>x.d<y.d?-1:1);
+    if(name==='pesagens') return {de,ate,total:recs.length,pesagens:recs.slice(0,400).map(w=>({d:w.d,kg:r2n(w.kg),cintura:w.cintura??null,gordura:w.gord??null,tmb:w.tmb?Math.round(w.tmb):null,obs:w.obs||null}))};
+    if(name==='estatisticas'){const k=recs.filter(w=>w.kg!=null); if(!k.length) return {de,ate,pesagens:0};
+      const v=k.map(w=>w.kg), endT=toDate(k.at(-1).d).getTime(), span=(endT-toDate(k[0].d).getTime())/DAY, rt=k.length>=3&&span>=14?rate(k,endT,span+1):null;
+      const cw=recs.filter(w=>w.cintura!=null), gd=recs.filter(w=>w.gord!=null);
+      return {de,ate,pesagens:k.length,media:r2n(v.reduce((a,b)=>a+b,0)/v.length),minimo:r2n(Math.min(...v)),maximo:r2n(Math.max(...v)),
+        primeira:{d:k[0].d,kg:k[0].kg},ultima:{d:k.at(-1).d,kg:k.at(-1).kg},variacao:r2n(k.at(-1).kg-k[0].kg),ritmo_kg_semana:rt?r2n(rt.wk):null,
+        cintura:cw.length?{primeira:cw[0].cintura,ultima:cw.at(-1).cintura}:null,gordura:gd.length?{primeira:gd[0].gord,ultima:gd.at(-1).gord}:null}}
+    if(name==='semanas'){const as=actsOf(P.id); if(!as.length) return {de,ate,semanas:[],aviso:'sem dados do relógio'};
+      const ks=kgsOf(P.id), out=[]; let w0=monday(de<as[0].d?as[0].d:de); const end=ate<todayStr()?ate:todayStr();
+      for(;w0<=end&&out.length<120;w0=addDays(w0,7)){const st=weekStats(P.id,w0), hr=as.filter(x=>x.d>=w0&&x.d<=st.w1).map(x=>x.rhr||x.hrmin).filter(Boolean);
+        out.push({semana:w0,dias_com_dados:st.days,passos_dia:st.steps!=null?Math.round(st.steps):null,kcal_ativas_dia:st.kcal!=null?Math.round(st.kcal):null,treinos:st.n,minutos:st.min,tipos:[...new Set(st.types)],fc_min_media:hr.length?Math.round(hr.reduce((x,y)=>x+y,0)/hr.length):null,variacao_peso:r2n(weekDiff(ks,w0))})}
+      return {de,ate,semanas:out}}
+    if(name==='dias_relogio'){const as=actsOf(P.id).filter(inR).slice(-120);
+      return {de,ate,dias:as.map(x=>({d:x.d,passos:x.steps??null,kcal_ativas:x.kcal??null,fc_min:x.hrmin??null,fc_repouso:x.rhr??null,vo2:x.vo2??null,treinos:(x.ex||[]).map(e=>({tipo:e.t,min:e.min,hora:e.h}))}))}}
+    return {erro:'função desconhecida'}};
+  return {decl:AI_TOOLS_DECL,run};
+}
+const AI_FN={pesagens:'pesagens',estatisticas:'estatísticas do peso',semanas:'semanas do relógio',dias_relogio:'dias do relógio'};
 function mdLite(t){
   t=String(t).split('\n').filter(l=>!/^\s*\|?\s*:?-{2,}/.test(l)).map(l=>/^\s*\|.*\|\s*$/.test(l)?'- '+l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim()).filter(Boolean).join(' · '):l).join('\n');
   t=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm,'<b>$1</b>').replace(/(^|\s)\*([^*\n]+)\*/g,'$1<i>$2</i>');
@@ -976,7 +1023,7 @@ function renderAi(){
 function drawChat(noScroll){
   const el=$('#aiChat'); if(!el)return;
   el.innerHTML=aiChat.map(m=>m.role==='user'?`<div class="q"><span>${esc(m.show||m.text)}</span></div>`
-    :`<div class="msg">${m.wait?'<span class="note">🤖 Pensando…</span>':m.err?`<span class="up">${esc(m.text)}</span>`:mdLite(m.text)}</div>`).join('')
+    :`<div class="msg">${m.wait?`<span class="note">🤖 ${esc(m.status||'Pensando…')}</span>`:m.err?`<span class="up">${esc(m.text)}</span>`:mdLite(m.text)+(m.used?.length?`<p class="note" style="margin-top:6px">🔎 A IA consultou: ${esc(m.used.join('; '))}.</p>`:'')}</div>`).join('')
     +(aiChat.length?'<div style="text-align:right"><button type="button" class="lnk" id="aiClr" style="font-size:13px">Limpar conversa</button></div>':'');
   const busy=aiChat.some(m=>m.wait); document.querySelectorAll('#aiQs button,#aiAsk,#aiMonth').forEach(b=>b.disabled=busy);
   if(!noScroll)[...el.querySelectorAll('.q')].pop()?.scrollIntoView({behavior:'smooth',block:'start'});
@@ -989,7 +1036,9 @@ async function askAI(q,show,fresh){
   const turns=aiChat.filter(m=>!m.wait&&!m.err).slice(-10); while(turns.length&&turns[0].role!=='user')turns.shift();
   const contents=turns.map((m,i)=>({role:m.role,parts:[{text:(i===0?'Meus números:\n'+aiData(P)+'\n\nPergunta: ':'')+m.text}]}));
   const slot=aiChat.at(-1);
-  try{slot.text=await geminiCall(contents,AI_SYS)}catch(e){slot.err=true;slot.text='Não deu certo: '+e.message} slot.wait=false; drawChat(true);
+  const t=aiTools(P); slot.used=[];
+  t.onCall=(n,a)=>{const [de,ate]=aiRange(a); slot.used.push(`${AI_FN[n]||n} de ${de<'1901'?'o início':br(de)} a ${ate>'2998'?'hoje':br(ate)}`); slot.status='Consultando '+slot.used.at(-1)+'…'; drawChat(true)};
+  try{slot.text=await geminiCall(contents,AI_SYS,t)}catch(e){slot.err=true;slot.text='Não deu certo: '+e.message} slot.wait=false; drawChat(true);
 }
 async function copyAI(q){const P=prof(); if(!P)return; const t=`${AI_SYS}\n\nMeus números:\n${aiData(P)}\n\nPergunta: ${q||AI_QS[0][1]}`;
   try{await navigator.clipboard.writeText(t);flash('Copiado. Cole no ChatGPT ou no Gemini.')}catch(e){await ask('Copie o texto',`<textarea readonly style="min-height:240px">${esc(t)}</textarea>`)}}

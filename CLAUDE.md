@@ -16,5 +16,7 @@
   Precisa da permissão de leitura em segundo plano do Health Connect.
 - IA: Gemini com a chave grátis de cada celular (localStorage `peso_gkey`, nunca no banco nem no repositório).
   `aiData(P)` monta o resumo dos números da pessoa SEM nome, e-mail ou conta; é isso que vai para a IA.
+  Nas perguntas, a IA também pode pedir dados por chamada de função (`aiTools`: pesagens, estatisticas, semanas,
+  dias_relogio), sempre só da pessoa escolhida; o app executa no celular e mostra o que ela consultou.
   Perguntas e fechamento do mês no Resumo; comentário curto depois de cada pesagem nova (no Início).
 - A biblioteca do Health Connect exige AGP 8.9.1+, compileSdk 36 e Gradle 8.11.1+ (no workflow também).
