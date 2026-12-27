@@ -916,7 +916,7 @@ async function geminiCall(contents,sys){
   const best=errs.find(e=>e.s===429)||errs.find(e=>e.s&&e.s!==404&&!/no longer available|not found/i.test(e.msg))||errs[0];
   throw new Error(best?best.msg:'nenhum modelo do Gemini respondeu');
 }
-const AI_SYS=`Você é um treinador e orientador de hábitos de uma pessoa brasileira que faz musculação e acompanha o peso toda semana. Trate a pessoa por "você", sem supor gênero. Responda em português do Brasil, de forma curta (até 12 linhas), direta e prática, como numa conversa. Use os números do resumo e cite-os; não invente dados e diga quando faltar informação. Lembre que o peso varia dia a dia com água e intestino, e que a gordura corporal do relógio (bioimpedância) varia com hidratação e horário: olhe tendências, não uma medição. Não prescreva dietas restritivas, remédios nem suplementos específicos. Se aparecer algo preocupante (perda ou ganho rápido sem querer, frequência cardíaca muito alta em repouso, dor), recomende procurar médico ou nutricionista. Use listas com "-" e **negrito** nos números importantes. Não use tabelas. Responda só à pergunta mais recente.`;
+const AI_SYS=`Você é um treinador e orientador de hábitos de uma pessoa brasileira que faz musculação e acompanha o peso toda semana. Trate a pessoa por "você", sem supor gênero. Responda em português do Brasil, de forma curta (até 12 linhas), direta e prática, como numa conversa. Use os números do resumo e cite-os; não invente dados e diga quando faltar informação. Lembre que o peso varia dia a dia com água e intestino, e que a gordura corporal do relógio (bioimpedância) varia com hidratação e horário: olhe tendências, não uma medição. Não prescreva dietas restritivas, remédios nem suplementos específicos. Se aparecer algo preocupante (perda ou ganho rápido sem querer, frequência cardíaca muito alta em repouso, dor), recomende procurar médico ou nutricionista. Use listas com "-" e **negrito** nos números importantes. Não use tabelas. Responda só à pergunta mais recente. Não cumprimente nem comece com "Olá". Escreva números no formato brasileiro (vírgula decimal, como 65,40 kg) e datas como 23/12/2026. Os dados enviados são um resumo: pesagens individuais só das últimas semanas, médias por mês e por ano para o histórico todo; não conclua que houve poucos registros num período só porque as pesagens individuais dele não aparecem.`;
 const AI_QS=[
   ['📅 Minha semana','Como foi minha última semana completa? Compare com a anterior (peso, treinos, passos) e diga uma coisa para manter e uma para melhorar.'],
   ['🎯 Ritmo da meta','Estou no ritmo da meta? Quando chego nela mantendo o ritmo atual, e o que aceleraria com segurança?'],
@@ -933,11 +933,14 @@ function aiData(P){
     if(P.alt){const m=P.alt/100;L.push(`IMC atual: ${(l.kg/m/m).toFixed(1)}.`)}}
   const cw=recs.filter(w=>w.cintura!=null); if(cw.length&&P.alt) L.push(`Cintura/altura atual: ${(cw.at(-1).cintura/P.alt).toFixed(2)}.`);
   const tm=recs.filter(w=>w.tmb).at(-1); if(tm) L.push(`Metabolismo basal (relógio): ${Math.round(tm.tmb)} kcal/dia.`);
-  L.push('\nRegistros recentes (data; peso kg; cintura cm; gordura %; observação):');
+  L.push('\nRegistros recentes, só as últimas 20 (data; peso kg; cintura cm; gordura %; observação):');
   for(const w of recs.slice(-20)) L.push(`- ${w.d}; ${f2(w.kg)}; ${w.cintura??''}; ${w.gord??''}; ${String(w.obs||'').slice(0,80)}`);
   const mo={}; for(const w of all)(mo[w.d.slice(0,7)]=mo[w.d.slice(0,7)]||[]).push(w.kg);
-  const ms=Object.keys(mo).sort().slice(-13);
-  if(ms.length>1){L.push('\nMédia de peso por mês:');for(const m of ms){const v=mo[m];L.push(`- ${m}: ${(v.reduce((a,b)=>a+b,0)/v.length).toFixed(2)} kg (${v.length} pesagens)`)}}
+  const yr={}; for(const w of all)(yr[w.d.slice(0,4)]=yr[w.d.slice(0,4)]||[]).push(w);
+  if(Object.keys(yr).length){L.push('\nResumo por ano (pesagens; média; mínimo; máximo; primeira → última do ano):');
+    for(const y of Object.keys(yr).sort()){const v=yr[y],k=v.map(w=>w.kg);L.push(`- ${y}: ${v.length}; ${f2(k.reduce((a,b)=>a+b,0)/k.length)}; ${f2(Math.min(...k))}; ${f2(Math.max(...k))}; ${f2(v[0].kg)} (${v[0].d}) → ${f2(v.at(-1).kg)} (${v.at(-1).d})`)}}
+  const ms=Object.keys(mo).sort();
+  if(ms.length>1){L.push('\nMédia de peso por mês, todos os meses com pesagem (meses que não aparecem não tiveram pesagem):');for(const m of ms){const v=mo[m];L.push(`- ${m}: ${(v.reduce((a,b)=>a+b,0)/v.length).toFixed(2)} kg (${v.length} pesagens)`)}}
   const fp=recs.filter(w=>w.gord!=null).map(w=>{let k=w.kg;if(k==null){const t=toDate(w.d).getTime();let b=null;for(const x of all){const dd=Math.abs(toDate(x.d).getTime()-t);if(dd<=3*DAY&&(!b||dd<b.dd))b={dd,kg:x.kg}}k=b?.kg}return k?{d:w.d,fat:k*w.gord/100,lean:k*(1-w.gord/100)}:null}).filter(Boolean);
   if(fp.length){const a=fp[0],b=fp.at(-1);L.push(`\nComposição: em ${b.d}, ${b.fat.toFixed(1)} kg de gordura e ${b.lean.toFixed(1)} kg de massa magra`+(a!==b?`; em ${a.d} eram ${a.fat.toFixed(1)} e ${a.lean.toFixed(1)} kg.`:'.'))}
   if(as.length){
