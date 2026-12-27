@@ -56,6 +56,11 @@ body.duo .bar .seg{visibility:hidden}
 .big small{font-size:.28em;letter-spacing:0;color:var(--mut);margin-left:6px}
 .sub{color:var(--mut);margin-top:10px;font-size:15px}
 .chips{display:flex;gap:6px;overflow-x:auto}
+.chips.wr{flex-wrap:wrap;overflow:visible}
+.ai .msg{margin:6px 0 10px;line-height:1.5}.ai .msg .li{padding-left:14px;text-indent:-10px}
+.ai .q{margin:12px 0 4px;text-align:right}.ai .q span{background:var(--or);color:#fff;padding:6px 10px;border-radius:12px;display:inline-block;text-align:left;font-size:14px}
+.ai textarea{width:100%;margin-top:10px;min-height:60px}
+#aiNote .panel{margin-bottom:12px;border-left:3px solid var(--or)}
 .ctl{display:flex;flex-direction:column;gap:6px;padding:0 4px 8px}
 #tip{font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums;min-height:21px}
 #tip b{color:var(--ink);font-weight:600}
@@ -174,6 +179,7 @@ body.setup #setup{display:block}body.setup .app{display:none}
     </div>
     <svg id="ch" role="img" aria-label="Gráfico da evolução do peso"></svg>
   </div>
+  <div id="aiNote"></div>
   <div class="stats" id="stats"></div>
   <div id="extra"></div>
 </section>
@@ -184,6 +190,7 @@ body.setup #setup{display:block}body.setup .app{display:none}
 
 <section class="view wrap" id="v-resumo">
   <div id="sum"></div>
+  <div id="aiBox"></div>
 </section>
 
 <section class="view wrap" id="v-duo">
@@ -238,6 +245,15 @@ body.setup #setup{display:block}body.setup .app{display:none}
         <button type="button" id="shCopy">Copiar</button>
       </div>
       <p class="note">Só entram as contas Google liberadas no banco de dados. Para liberar uma conta nova, peça ao Claude.</p>
+    </div>
+
+    <h3>IA (Gemini)</h3>
+    <div class="panel">
+      <p style="margin:0">Com uma chave grátis do Gemini, a IA analisa seus números no Resumo, faz o fechamento do mês e comenta cada pesagem nova. Pode usar a mesma chave do app de finanças.</p>
+      <label for="aiKey" style="margin-top:12px">Chave do Gemini (Google AI Studio)</label>
+      <input id="aiKey" type="password" autocomplete="off" placeholder="AIza…">
+      <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="aiAfter" style="width:auto"> Comentar cada pesagem nova</label>
+      <p class="note">A chave fica só neste celular. Para criar uma: aistudio.google.com/apikey → Create API key. Vai para o Gemini só um resumo dos números da pessoa escolhida, sem nome, e-mail ou conta.</p>
     </div>
 
     <div id="hcBox" hidden>
@@ -361,7 +377,7 @@ function render(){
     $('#cur').innerHTML='–<small>kg</small>';
     $('#curSub').textContent=loaded?(cur?'Nenhuma pesagem ainda. Toque no botão + ou importe do bloco de notas em Ajustes.':'Crie um perfil em Ajustes.'):'Carregando…';
     $('#stats').innerHTML='';$('#extra').innerHTML=P?streakCard(P)+weeksCard(P)+heartCard(P)+fatCard(recs):'';drawFat();drawHeart();renderList();
-    draw();renderSummary();return;
+    draw();renderSummary();renderAi();renderAiNote();return;
   }
   const last=all[all.length-1], prev=all[all.length-2];
   $('#cur').innerHTML=esc(kg(last.kg))+'<small>kg</small>';
@@ -388,7 +404,7 @@ function render(){
   $('#extra').innerHTML=goalCard(P,all,r)+streakCard(P)+weeksCard(P)+heartCard(P)+fatCard(recs)+imcCard(P,all)+whtrCard(P,recs);
   drawFat();drawHeart();
   renderList();
-  renderSummary();
+  renderSummary();renderAi();renderAiNote();
   draw();
 }
 // histórico: do mais novo para o mais antigo, separado por ano; tocar abre a edição
@@ -867,10 +883,141 @@ $('#fEntry').addEventListener('submit',async e=>{e.preventDefault();
   if(!v&&!c&&editing?.gord==null){msg('Digite o peso, a cintura ou os dois.');return}
   $('#dEntry').close();
   try{await saveMany([{p:cur,d,kg:v,cintura:c,hora:editing?.hora,obs:$('#eObs').value.trim(),gord:editing?.gord,tmb:editing?.tmb}],true);
-    flash((editing?'Atualizado: ':'Salvo: ')+br(d)+(v?' · '+kg(v)+' kg':'')+(c?' · cintura '+cmFmt(c)+' cm':''));render()}catch(er){fail(er)}});
+    flash((editing?'Atualizado: ':'Salvo: ')+br(d)+(v?' · '+kg(v)+' kg':'')+(c?' · cintura '+cmFmt(c)+' cm':''));render();
+    if(!editing?.kg&&v){const P=prof();setTimeout(()=>aiAfterWeigh(P,d,v),300)}}catch(er){fail(er)}});
 $('#eDel').addEventListener('click',async()=>{if(!editing)return;const w=editing;$('#dEntry').close();
   if(!await ask('Apagar pesagem',`<p>Apagar o registro de ${br(w.d)}${w.kg!=null?' ('+kg(w.kg)+' kg)':''}?</p>`,'Apagar'))return;
   try{await delW(w.id);flash('Registro apagado.');render()}catch(er){fail(er)}});
+
+// ---- IA (Gemini, chave de cada celular): perguntas no Resumo, fechamento do mês e comentário da pesagem
+const GEMINI_MODELS=['gemini-3.5-flash-lite','gemini-flash-lite-latest','gemini-3.6-flash','gemini-flash-latest','gemini-3.8-flash'];
+const aiKey=()=>localGet('gkey')||'';
+async function geminiModels(key){
+  try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':key}});const j=await r.json();
+    const ok=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace(/^models\//,''))
+      .filter(n=>/flash/.test(n)&&!/tts|live|image|transcribe|audio|embed|exp|preview|thinking|\d{3}$/.test(n));
+    const ver=n=>parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1]||0);
+    return ok.sort((x,y)=>(/lite/.test(y)-/lite/.test(x))||ver(y)-ver(x))}catch(e){return []}
+}
+async function geminiCall(contents,sys){
+  const key=aiKey(); if(!key) throw new Error('coloque a chave do Gemini em Ajustes');
+  const tried=new Set(), errs=[];
+  const tryModel=async m=>{
+    if(!m||tried.has(m))return null; tried.add(m); let r;
+    try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify({contents,...(sys?{systemInstruction:{parts:[{text:sys}]}}:{})})})}catch(e){throw new Error('sem internet')}
+    const j=await r.json().catch(()=>({}));
+    if(r.ok){const out=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('\n').trim(); if(out){localSet('gmodel',m);return out} errs.push({m,s:0,msg:'resposta vazia'});return null}
+    const msg=j.error?.message||('HTTP '+r.status);
+    if(r.status===400&&/api key/i.test(msg)) throw new Error('chave do Gemini inválida. Confira em Ajustes');
+    errs.push({m,s:r.status,msg:r.status===429?'limite grátis atingido; tente mais tarde':msg}); return null};
+  for(const m of [localGet('gmodel'),...GEMINI_MODELS]){const out=await tryModel(m);if(out)return out}
+  for(const m of (await geminiModels(key)).slice(0,4)){const out=await tryModel(m);if(out)return out}
+  const best=errs.find(e=>e.s===429)||errs.find(e=>e.s&&e.s!==404&&!/no longer available|not found/i.test(e.msg))||errs[0];
+  throw new Error(best?best.msg:'nenhum modelo do Gemini respondeu');
+}
+const AI_SYS=`Você é um treinador e orientador de hábitos de uma pessoa brasileira que faz musculação e acompanha o peso toda semana. Trate a pessoa por "você", sem supor gênero. Responda em português do Brasil, de forma curta (até 12 linhas), direta e prática, como numa conversa. Use os números do resumo e cite-os; não invente dados e diga quando faltar informação. Lembre que o peso varia dia a dia com água e intestino, e que a gordura corporal do relógio (bioimpedância) varia com hidratação e horário: olhe tendências, não uma medição. Não prescreva dietas restritivas, remédios nem suplementos específicos. Se aparecer algo preocupante (perda ou ganho rápido sem querer, frequência cardíaca muito alta em repouso, dor), recomende procurar médico ou nutricionista. Use listas com "-" e **negrito** nos números importantes. Não use tabelas. Responda só à pergunta mais recente.`;
+const AI_QS=[
+  ['📅 Minha semana','Como foi minha última semana completa? Compare com a anterior (peso, treinos, passos) e diga uma coisa para manter e uma para melhorar.'],
+  ['🎯 Ritmo da meta','Estou no ritmo da meta? Quando chego nela mantendo o ritmo atual, e o que aceleraria com segurança?'],
+  ['🤔 Peso parado?','O peso parou ou subiu nas últimas semanas? Cruze com treinos, passos, cintura e gordura corporal e diga as causas mais prováveis.'],
+  ['💪 Gordura ou músculo?','Estou perdendo gordura ou massa magra? Use as medições de gordura corporal junto com o peso.'],
+  ['➡️ Próxima semana','Monte um plano simples para a próxima semana: treinos, passos e um hábito, com base nos meus números.']];
+// resumo dos números da pessoa, sem nome nem conta
+function aiData(P){
+  const id=P.id, all=kgsOf(id), recs=weighs.filter(w=>w.p===id).sort((a,b)=>a.d<b.d?-1:1), as=actsOf(id), L=[], f2=v=>v==null?'':(+v).toFixed(2), today=todayStr();
+  L.push(`Hoje é ${today}.`+(P.alt?` Altura: ${P.alt} cm.`:'')+(P.goal?` Meta de peso: ${P.goal} kg.`:' Sem meta de peso definida.')+` Metas: ${P.trw||3} treinos por semana e ${P.stp||5000} passos por dia.`);
+  if(all.length){const l=all.at(-1), r=rate(all,toDate(l.d).getTime());
+    L.push(`Peso atual: ${f2(l.kg)} kg (${l.d}). Primeira pesagem: ${f2(all[0].kg)} kg (${all[0].d}). Total de ${all.length} pesagens.`);
+    if(r)L.push(`Ritmo das últimas 8 semanas (regressão): ${r.wk.toFixed(2)} kg por semana.`);
+    if(P.alt){const m=P.alt/100;L.push(`IMC atual: ${(l.kg/m/m).toFixed(1)}.`)}}
+  const cw=recs.filter(w=>w.cintura!=null); if(cw.length&&P.alt) L.push(`Cintura/altura atual: ${(cw.at(-1).cintura/P.alt).toFixed(2)}.`);
+  const tm=recs.filter(w=>w.tmb).at(-1); if(tm) L.push(`Metabolismo basal (relógio): ${Math.round(tm.tmb)} kcal/dia.`);
+  L.push('\nRegistros recentes (data; peso kg; cintura cm; gordura %; observação):');
+  for(const w of recs.slice(-20)) L.push(`- ${w.d}; ${f2(w.kg)}; ${w.cintura??''}; ${w.gord??''}; ${String(w.obs||'').slice(0,80)}`);
+  const mo={}; for(const w of all)(mo[w.d.slice(0,7)]=mo[w.d.slice(0,7)]||[]).push(w.kg);
+  const ms=Object.keys(mo).sort().slice(-13);
+  if(ms.length>1){L.push('\nMédia de peso por mês:');for(const m of ms){const v=mo[m];L.push(`- ${m}: ${(v.reduce((a,b)=>a+b,0)/v.length).toFixed(2)} kg (${v.length} pesagens)`)}}
+  const fp=recs.filter(w=>w.gord!=null).map(w=>{let k=w.kg;if(k==null){const t=toDate(w.d).getTime();let b=null;for(const x of all){const dd=Math.abs(toDate(x.d).getTime()-t);if(dd<=3*DAY&&(!b||dd<b.dd))b={dd,kg:x.kg}}k=b?.kg}return k?{d:w.d,fat:k*w.gord/100,lean:k*(1-w.gord/100)}:null}).filter(Boolean);
+  if(fp.length){const a=fp[0],b=fp.at(-1);L.push(`\nComposição: em ${b.d}, ${b.fat.toFixed(1)} kg de gordura e ${b.lean.toFixed(1)} kg de massa magra`+(a!==b?`; em ${a.d} eram ${a.fat.toFixed(1)} e ${a.lean.toFixed(1)} kg.`:'.'))}
+  if(as.length){
+    L.push('\nRelógio por semana (segunda a domingo; passos por dia; kcal ativas por dia; treinos; minutos; tipos; FC mínima média do dia):');
+    const c0=monday(today);
+    for(let i=11;i>=0;i--){const w0=addDays(c0,-7*i); if(addDays(w0,6)<as[0].d)continue; const st=weekStats(id,w0);
+      const hr=as.filter(a=>a.d>=w0&&a.d<=st.w1).map(a=>a.rhr||a.hrmin).filter(Boolean);
+      L.push(`- ${w0}${i===0?' (semana atual, incompleta)':''}: ${st.steps!=null?Math.round(st.steps):'-'}; ${st.kcal!=null?Math.round(st.kcal):'-'}; ${st.n}; ${st.min}; ${[...new Set(st.types)].join(', ')||'-'}; ${hr.length?Math.round(hr.reduce((a,b)=>a+b,0)/hr.length):'-'}`)}
+    const vo=as.filter(a=>a.vo2).at(-1); if(vo) L.push(`VO2 máx: ${(+vo.vo2).toFixed(1)} (${vo.d}).`)}
+  return L.join('\n');
+}
+function mdLite(t){
+  t=String(t).split('\n').filter(l=>!/^\s*\|?\s*:?-{2,}/.test(l)).map(l=>/^\s*\|.*\|\s*$/.test(l)?'- '+l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim()).filter(Boolean).join(' · '):l).join('\n');
+  t=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm,'<b>$1</b>').replace(/(^|\s)\*([^*\n]+)\*/g,'$1<i>$2</i>');
+  return t.split('\n').map(l=>/^\s*[-*•]\s+/.test(l)?`<div class="li">• ${l.replace(/^\s*[-*•]\s+/,'')}</div>`:l.trim()?`<div>${l}</div>`:'<div style="height:6px"></div>').join('');
+}
+let aiChat=[];
+function closeMonth(){const t=new Date(), m=t.getDate()<=7?new Date(t.getFullYear(),t.getMonth()-1,1):new Date(t.getFullYear(),t.getMonth(),1), nx=new Date(m.getFullYear(),m.getMonth()+1,1);
+  return [MES[m.getMonth()],m.getFullYear(),MES[nx.getMonth()],m.getMonth()===t.getMonth()]}
+function renderAi(){
+  const el=$('#aiBox'), P=prof(); if(!P){el.innerHTML='';return}
+  const sig=P.id+'|'+!!aiKey(); if(el.dataset.sig===sig)return; el.dataset.sig=sig; aiChat=[];
+  const [mn,yr,,cur0]=closeMonth(), k=!!aiKey();
+  el.innerHTML=`<div class="panel ai" style="margin-top:12px"><h2>🤖 Perguntar para a IA</h2>
+    <div class="row" style="margin-top:8px"><button type="button" class="pri" id="aiMonth">Fechamento de ${mn}${cur0?' (até hoje)':''}</button></div>
+    <div class="chips wr" id="aiQs" style="margin-top:12px">${AI_QS.map(([l],i)=>`<button type="button" class="sm" data-q="${i}">${l}</button>`).join('')}</div>
+    <div id="aiChat"></div>
+    <textarea id="aiQ" rows="2" placeholder="Pergunte o que quiser. Ex.: vale mais fazer cardio ou aumentar os passos?"></textarea>
+    <div class="row">${k?'<button type="button" class="pri" id="aiAsk">Perguntar</button>':''}<button type="button" id="aiCopy">Copiar para ${k?'outra IA':'o ChatGPT/Gemini'}</button></div>
+    <p class="note">${k?'Vai para o Gemini só um resumo dos números desta pessoa, sem nome, e-mail ou conta. A IA pode errar: confira os números e, para saúde, fale com um profissional.':'Sem chave do Gemini: o botão copia as instruções e os seus números para colar no ChatGPT ou no Gemini. Com uma chave grátis (Ajustes → IA), a resposta aparece aqui.'}</p></div>`;
+  drawChat(true);
+}
+function drawChat(noScroll){
+  const el=$('#aiChat'); if(!el)return;
+  el.innerHTML=aiChat.map(m=>m.role==='user'?`<div class="q"><span>${esc(m.show||m.text)}</span></div>`
+    :`<div class="msg">${m.wait?'<span class="note">🤖 Pensando…</span>':m.err?`<span class="up">${esc(m.text)}</span>`:mdLite(m.text)}</div>`).join('')
+    +(aiChat.length?'<div style="text-align:right"><button type="button" class="lnk" id="aiClr" style="font-size:13px">Limpar conversa</button></div>':'');
+  const busy=aiChat.some(m=>m.wait); document.querySelectorAll('#aiQs button,#aiAsk,#aiMonth').forEach(b=>b.disabled=busy);
+  if(!noScroll)[...el.querySelectorAll('.q')].pop()?.scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function askAI(q,show,fresh){
+  q=(q||'').trim(); if(!q){flash('Escreva uma pergunta.');return} const P=prof(); if(!P||aiChat.some(m=>m.wait))return;
+  if(!aiKey()){copyAI(q);return}
+  if(fresh)aiChat=[]; $('#aiQ').value='';
+  aiChat.push({role:'user',text:q,show},{role:'model',wait:true,text:''}); drawChat();
+  const turns=aiChat.filter(m=>!m.wait&&!m.err).slice(-10); while(turns.length&&turns[0].role!=='user')turns.shift();
+  const contents=turns.map((m,i)=>({role:m.role,parts:[{text:(i===0?'Meus números:\n'+aiData(P)+'\n\nPergunta: ':'')+m.text}]}));
+  const slot=aiChat.at(-1);
+  try{slot.text=await geminiCall(contents,AI_SYS)}catch(e){slot.err=true;slot.text='Não deu certo: '+e.message} slot.wait=false; drawChat(true);
+}
+async function copyAI(q){const P=prof(); if(!P)return; const t=`${AI_SYS}\n\nMeus números:\n${aiData(P)}\n\nPergunta: ${q||AI_QS[0][1]}`;
+  try{await navigator.clipboard.writeText(t);flash('Copiado. Cole no ChatGPT ou no Gemini.')}catch(e){await ask('Copie o texto',`<textarea readonly style="min-height:240px">${esc(t)}</textarea>`)}}
+$('#aiBox').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return;
+  if(b.dataset.q!=null){const [l,t]=AI_QS[+b.dataset.q]; askAI(t,l,true)}
+  else if(b.id==='aiMonth'){const [mn,yr,nx,cur0]=closeMonth(); askAI(`Faça o fechamento de ${mn} de ${yr}${cur0?' (o mês ainda não acabou: considere até hoje)':''}: como foi o mês (peso, cintura, gordura e massa magra, treinos, passos), o que melhorou ou piorou em relação ao mês anterior, e uma meta simples e concreta para ${cur0?'o resto do mês':nx}.`,'Fechamento de '+mn,true)}
+  else if(b.id==='aiAsk') askAI($('#aiQ').value);
+  else if(b.id==='aiCopy') copyAI($('#aiQ').value.trim());
+  else if(b.id==='aiClr'){aiChat=[];drawChat(true)}});
+// comentário curto depois de uma pesagem nova (fica guardado neste celular até a próxima pesagem)
+function noteKey(id){return 'ainote_'+id}
+async function aiAfterWeigh(P,d,v){
+  if(!aiKey()||localGet('aiafter')==='0'||!v)return; const l=kgsOf(P.id).at(-1); if(!l||l.d!==d)return;
+  localSet(noteKey(P.id),JSON.stringify({d,wait:true})); renderAiNote();
+  let text; try{text=await geminiCall([{role:'user',parts:[{text:'Meus números:\n'+aiData(P)+`\n\nAcabei de registrar a pesagem de ${d}: ${v.toFixed(2)} kg. Comente em no máximo 2 frases curtas, sem listas e sem cumprimentar: como ela se encaixa na tendência (cruzando com treinos, passos e gordura se houver) e uma dica concreta para a semana.`}]}],AI_SYS)}
+  catch(e){localSet(noteKey(P.id),'');renderAiNote();flash('IA: '+e.message);return}
+  localSet(noteKey(P.id),JSON.stringify({d,text})); renderAiNote();
+}
+function renderAiNote(){
+  const el=$('#aiNote'), P=prof(); let n=null; try{n=P&&JSON.parse(localGet(noteKey(P.id))||'null')}catch(e){}
+  const l=P&&kgsOf(P.id).at(-1);
+  if(!n||!l||n.d!==l.d||n.hide){el.innerHTML='';return}
+  el.innerHTML=`<div class="panel ins"><h2>🤖 Sobre a pesagem de ${brShort(n.d).slice(0,5)}</h2><div class="msg" style="margin-top:6px">${n.wait?'<span class="note">Pensando…</span>':mdLite(n.text)}</div>
+    ${n.wait?'':'<div class="row" style="margin-top:6px"><button type="button" class="lnk" data-an="more">Perguntar mais</button><button type="button" class="lnk" data-an="hide">Fechar</button></div>'}</div>`;
+}
+$('#aiNote').addEventListener('click',e=>{const b=e.target.closest('[data-an]'); if(!b)return; const P=prof();
+  if(b.dataset.an==='hide'){try{const n=JSON.parse(localGet(noteKey(P.id)));n.hide=true;localSet(noteKey(P.id),JSON.stringify(n))}catch(er){} renderAiNote()}
+  else go('resumo')});
+$('#aiKey').value=aiKey(); $('#aiAfter').checked=localGet('aiafter')!=='0';
+$('#aiKey').addEventListener('change',()=>{const v=$('#aiKey').value.trim(); localSet('gkey',v); if(!v)localSet('gmodel',''); flash(v?'Chave do Gemini salva neste celular.':'Chave removida.'); $('#aiBox').dataset.sig=''; renderAi()});
+$('#aiAfter').addEventListener('change',()=>localSet('aiafter',$('#aiAfter').checked?'1':'0'));
 
 // ---- perfil
 $('#fProf').addEventListener('submit',async e=>{e.preventDefault();const P=prof();if(!P)return;

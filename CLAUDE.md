@@ -14,4 +14,7 @@
 - Sincronização automática (`BgSync.kt`, WorkManager a cada ~3 h): com o app fechado, lê o relógio e grava no
   Firestore pela API REST, com o refresh token do Firebase que a página passa em `Android.bgSetup` (fica só no celular).
   Precisa da permissão de leitura em segundo plano do Health Connect.
+- IA: Gemini com a chave grátis de cada celular (localStorage `peso_gkey`, nunca no banco nem no repositório).
+  `aiData(P)` monta o resumo dos números da pessoa SEM nome, e-mail ou conta; é isso que vai para a IA.
+  Perguntas e fechamento do mês no Resumo; comentário curto depois de cada pesagem nova (no Início).
 - A biblioteca do Health Connect exige AGP 8.9.1+, compileSdk 36 e Gradle 8.11.1+ (no workflow também).
