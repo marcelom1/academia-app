@@ -109,7 +109,9 @@ object HcRead {
         val n = exName(x.exerciseType)
         if (n.isNotEmpty()) return n
         val t = x.title?.trim().orEmpty()
-        return if (t.isNotEmpty()) t.replaceFirstChar { it.uppercase() } else "Musculação"
+        if (t.isNotEmpty()) return t.replaceFirstChar { it.uppercase() }
+        // "outro treino": o detectado sozinho pelo relógio é outro exercício; o iniciado no relógio é o treino da academia
+        return if (x.metadata.recordingMethod == androidx.health.connect.client.records.metadata.Metadata.RECORDING_METHOD_AUTOMATICALLY_RECORDED) "Outro exercício" else "Musculação"
     }
 
     /** Totais por dia (passos, kcal ativas, FC em repouso e mínima), VO2 máx. e treinos, desde `from`. */
@@ -183,7 +185,7 @@ object HcRead {
                     if (min < 5) continue
                     val dd = day(d)
                     val arr = dd.optJSONArray("ex") ?: JSONArray().also { dd.put("ex", it) }
-                    arr.put(JSONObject().put("t", exLabel(x)).put("type", x.exerciseType).put("min", min).put("h", x.startTime.atZone(zone).toLocalTime().toString().substring(0, 5)))
+                    arr.put(JSONObject().put("t", exLabel(x)).put("type", x.exerciseType).put("rm", x.metadata.recordingMethod).put("min", min).put("h", x.startTime.atZone(zone).toLocalTime().toString().substring(0, 5)))
                 }
                 token = r.pageToken
             } while (token != null)
